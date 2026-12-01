@@ -9,6 +9,9 @@ from snowflake.ml.model import type_hints
 
 MODEL_METADATA_VERSION = "2023-12-01"
 MODEL_METADATA_MIN_SNOWPARK_ML_VERSION = "1.0.12"
+# Blob name and folder (``model/models/<name>/``) of the primary model in a version 2.0 specification.
+# Sub-models keep the names they were given in the model context.
+PRIMARY_MODEL_BLOB_NAME = "SNOWFLAKE_PRIMARY_MODEL"
 
 
 class FunctionProperties(Enum):

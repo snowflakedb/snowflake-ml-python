@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+reference/build/
+.env
+.env.*
+!.env.example
+
+# Bundled spec artifacts — regenerated from source specs via `uv run codegen`.
+spec/*.bundle.yaml

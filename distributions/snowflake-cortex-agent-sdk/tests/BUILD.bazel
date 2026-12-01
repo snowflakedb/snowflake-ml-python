@@ -1,0 +1,410 @@
+load("//bazel:py_rules.bzl", "py_library", "py_test")
+
+package(default_visibility = ["//visibility:public"])
+
+py_library(
+    name = "cortex_agent_test_support",
+    testonly = True,
+    srcs = ["cortex_agent_test_support.py"],
+    imports = ["."],
+    deps = ["//distributions/snowflake-cortex-agent-sdk:agents"],
+)
+
+filegroup(
+    name = "fixtures",
+    testonly = True,
+    srcs = glob(["fixtures/**"]),
+)
+
+py_test(
+    name = "account_origin_test",
+    srcs = ["account_origin_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "agent_resource_test",
+    srcs = ["agent_resource_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "agent_response_view_test",
+    srcs = ["agent_response_view_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "async_client_test",
+    srcs = ["async_client_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "async_run_test",
+    srcs = ["async_run_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "auth_test",
+    srcs = ["auth_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "automation_updates_test",
+    srcs = ["automation_updates_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "automations_test",
+    srcs = ["automations_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+        "//distributions/snowflake-cortex-agent-sdk:cortex_agent_sdk",
+    ],
+)
+
+py_test(
+    name = "client_request_test",
+    srcs = ["client_request_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "coding_automations_test",
+    srcs = ["coding_automations_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "conventions_test",
+    srcs = ["conventions_test.py"],
+    data = [":fixtures"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "conversation_test",
+    srcs = ["conversation_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "error_rendering_redaction_test",
+    srcs = ["error_rendering_redaction_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "errors_test",
+    srcs = ["errors_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "expand_coding_agent_request_test",
+    srcs = ["expand_coding_agent_request_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "legacy_imports_test",
+    srcs = ["legacy_imports_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+        "//distributions/snowflake-cortex-agent-sdk:cortex_agent_sdk",
+    ],
+)
+
+py_test(
+    name = "load_shed_retry_test",
+    srcs = ["load_shed_retry_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "models_and_constants_test",
+    srcs = ["models_and_constants_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "namespace_test",
+    srcs = ["namespace_test.py"],
+    data = ["//snowflake/cortex:package_initializer"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "origin_application_test",
+    srcs = ["origin_application_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "parse_sse_test",
+    srcs = ["parse_sse_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "path_identifiers_test",
+    srcs = ["path_identifiers_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "release_scripts_test",
+    srcs = ["release_scripts_test.py"],
+    data = [
+        "//distributions/snowflake-cortex-agent-sdk:release_scripts",
+    ],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "result_replay_test",
+    srcs = ["result_replay_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "run_stream_replay_test",
+    srcs = ["run_stream_replay_test.py"],
+    data = [":fixtures"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "run_stream_test",
+    srcs = ["run_stream_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "runs_resource_test",
+    srcs = ["runs_resource_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "sse_redaction_test",
+    srcs = ["sse_redaction_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "stream_timeout_parity_test",
+    srcs = ["stream_timeout_parity_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "testing_test",
+    srcs = ["testing_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "threads_page_test",
+    srcs = ["threads_page_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "user_input_parity_test",
+    srcs = ["user_input_parity_test.py"],
+    data = [":fixtures"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        ":cortex_agent_test_support",
+    ],
+)

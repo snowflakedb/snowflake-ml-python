@@ -159,6 +159,9 @@
   version_requirements: '>=0.28.1,<1'
   requirements_extra_tags:
     - feature_store
+# Dev/test-only: needed to test the snowflake-cortex-agent-sdk distribution, which is released separately.
+- name: httpx-sse
+  dev_version: 0.4.3
 # Sync WebSocket client for the Online Service query transport. Chosen over ``websockets``
 # (asyncio-only) so the online read path stays synchronous, matching the httpx client above.
 # Grouped with httpx/h2 because it belongs to the same feature and follows the same two-entry
@@ -210,6 +213,9 @@
     - shap
   tags:
     - build_essential
+# Dev/test-only: needed to test the snowflake-cortex-agent-sdk distribution, which is released separately.
+- name: mcp
+  dev_version: 1.29.0
 - name: mlflow
   dev_version: 3.13.0
   version_requirements: '>=2.16.0, <4'

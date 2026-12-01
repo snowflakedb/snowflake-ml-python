@@ -18,6 +18,7 @@ flask==3.1.2
 fsspec[http]==2026.6.0
 gitpython==3.1.59
 h2==4.3.0
+httpx-sse==0.4.3
 httpx==0.28.1
 importlib_resources==6.5.2
 inflection==0.5.1
@@ -25,6 +26,7 @@ jinja2==3.1.6
 joblib==1.5.2
 jsonschema==4.25.0
 lightgbm==4.6.0
+mcp==1.29.0
 mlflow==3.13.0
 moto==5.1.13
 mypy==1.17.1

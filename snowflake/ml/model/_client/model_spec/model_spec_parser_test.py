@@ -172,8 +172,8 @@ class ModelSpecParserTest(parameterized.TestCase):
 
         self.assertFalse(parsed.supports_gpu)
 
-    def test_v2_model_name_may_be_omitted(self) -> None:
-        for model_name in (None, ""):
+    def test_v2_model_name_is_not_part_of_the_spec(self) -> None:
+        for model_name in (None, "", "model"):
             raw_spec = _model_extension_spec()
             if model_name is None:
                 del raw_spec["model"]["name"]
@@ -194,11 +194,6 @@ class ModelSpecParserTest(parameterized.TestCase):
     @parameterized.named_parameters(  # type: ignore[misc]
         ("non_dict", [], "document must be a mapping"),
         ("missing_model", {"version": "2.0", "serving": {"functions": {}}}, "model section must be a mapping"),
-        (
-            "non_string_model_name",
-            {"version": "2.0", "model": {"name": 1, "details": {"models": {}}}, "serving": {"functions": {}}},
-            "model name must be a string",
-        ),
         (
             "missing_serving",
             {"version": "2.0", "model": {"name": "model", "details": {"models": {}}}},

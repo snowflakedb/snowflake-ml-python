@@ -96,6 +96,17 @@ class CustomModelHandler(_base.BaseModelHandler["custom_model.CustomModel"]):
             # Add parameters extracted from custom model inference methods to signatures
             cls._add_method_parameters_to_signatures(model, model_meta)
 
+        if (
+            not is_sub_model
+            and model_meta_api.uses_fixed_primary_blob_name()
+            and name == model_meta_schema.PRIMARY_MODEL_BLOB_NAME
+            and name in model.context.model_refs
+        ):
+            raise ValueError(
+                f"A model in the model context cannot be named '{name}'. "
+                "That name is reserved for the primary model; use a different name."
+            )
+
         model_blob_path = os.path.join(model_blobs_dir_path, name)
         os.makedirs(model_blob_path, exist_ok=True)
         if model.context.artifacts:

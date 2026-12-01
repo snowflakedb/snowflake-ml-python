@@ -28,3 +28,5 @@ extend-ignore=E203
 exclude=build,setup,tool,.tox,connector_python3,parameters.py,check_feature_tags.py
 per-file-ignores =
     tests/*: T2
+    distributions/snowflake-cortex-agent-sdk/examples/*: T2
+    distributions/snowflake-cortex-agent-sdk/scripts/*: T2

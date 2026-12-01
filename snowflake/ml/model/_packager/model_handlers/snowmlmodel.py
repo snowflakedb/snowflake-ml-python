@@ -1,3 +1,4 @@
+import importlib.metadata
 import os
 import warnings
 from typing import TYPE_CHECKING, Any, Callable, cast, final
@@ -5,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Callable, cast, final
 import cloudpickle
 import numpy as np
 import pandas as pd
+from packaging import requirements
 from typing_extensions import TypeGuard, Unpack
 
 from snowflake.ml._internal import type_utils
@@ -269,7 +271,12 @@ class SnowMLModelHandler(_base.BaseModelHandler["BaseEstimator"]):
             _include_if_absent_pkgs.append(model_env.ModelDependency(requirement=pkg_name, pip_name=pkg_name))
 
         if enable_explainability:
-            model_meta.env.include_if_absent([model_env.ModelDependency(requirement="shap>=0.46.0", pip_name="shap")])
+            shap_dependency = model_env.ModelDependency(requirement="shap>=0.46.0", pip_name="shap")
+            if any(requirements.Requirement(dep).name == "xgboost" for dep in model_dependencies):
+                shap_dependency = handlers_utils.get_shap_dependency_for_xgboost(
+                    importlib.metadata.version("xgboost"), model_meta.env.python_version
+                )
+            model_meta.env.include_if_absent([shap_dependency])
             model_meta.explain_algorithm = model_meta_schema.ModelExplainAlgorithm.SHAP
             model_meta.function_properties["explain"] = {model_meta_schema.FunctionProperties.PARTITIONED.value: False}
         model_meta.env.include_if_absent(_include_if_absent_pkgs, check_local_version=True)

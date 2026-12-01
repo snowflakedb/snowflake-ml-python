@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info:
+  title: Cortex Agent API
+  description: OpenAPI 3.0 specification for the Cortex Agent API
+  version: 0.1.0
+  contact:
+    name: Snowflake, Inc.
+    url: https://snowflake.com
+    email: support@snowflake.com
+x-sf-custom-impl: true
+x-sf-api-maturity: PrPr
+paths:
+  /api/v2/cortex/agent:run:
+    post:
+      summary: Send a Cortex Agent Run Request.
+      tags:
+        - cortex-lite-agent
+      description: Send a Cortex Agent Run Request to get results.
+      operationId: agentRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common-cortex-agent.yaml#/components/schemas/AgentRunRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+components:
+  securitySchemes:
+    KeyPair:
+      $ref: 'common.yaml#/components/securitySchemes/KeyPair'
+    ExternalOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/ExternalOAuth'
+    SnowflakeOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/SnowflakeOAuth'
+    ProgrammaticAccessToken:
+      $ref: 'common.yaml#/components/securitySchemes/ProgrammaticAccessToken'
+security:
+  - KeyPair: []
+  - ExternalOAuth: []
+  - SnowflakeOAuth: []
+  - ProgrammaticAccessToken: []

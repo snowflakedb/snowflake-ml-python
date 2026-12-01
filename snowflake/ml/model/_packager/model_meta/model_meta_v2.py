@@ -93,7 +93,7 @@ def parse(model_dir_path: str, raw_spec: Mapping[str, Any]) -> ParsedV2ModelMeta
     runtimes = _load_runtimes(model_dir, env, runtime_dicts)
 
     return ParsedV2ModelMetadata(
-        name=next(iter(models_section)),
+        name=_primary_blob_name(str(validated["version"]), models_section),
         model_type=model_type,
         env=env,
         runtimes=runtimes,
@@ -111,6 +111,25 @@ def parse(model_dir_path: str, raw_spec: Mapping[str, Any]) -> ParsedV2ModelMeta
         packaged_env_dict=packaged_env_dict,
         function_types=function_types,
     )
+
+
+def _primary_blob_name(spec_version: str, models_section: Mapping[str, Any]) -> str:
+    """Return the name of the primary model blob.
+
+    Version 2.0 specifications written with the fixed primary name identify the primary by it. For other
+    specifications the first blob is used, which is the only blob for models without sub-models.
+
+    Args:
+        spec_version: The ``version`` of the specification.
+        models_section: The ``model.details.models`` mapping of the specification, keyed by blob name.
+
+    Returns:
+        The name of the primary model blob.
+    """
+    is_v2 = spec_version == model_extension_spec.SPEC_VERSION
+    if is_v2 and model_meta_schema.PRIMARY_MODEL_BLOB_NAME in models_section:
+        return model_meta_schema.PRIMARY_MODEL_BLOB_NAME
+    return next(iter(models_section))
 
 
 def _min_snowpark_ml_version(model_section: Mapping[str, Any]) -> str:

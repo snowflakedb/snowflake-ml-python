@@ -1,0 +1,698 @@
+openapi: 3.0.3
+info:
+  title: Cortex Threads API
+  description: OpenAPI 3.0 specification for the Cortex Threads API
+  version: 0.1.0
+  contact:
+    name: Snowflake, Inc.
+    url: https://snowflake.com
+    email: support@snowflake.com
+x-sf-custom-impl: true
+x-sf-api-maturity: PrPr
+paths:
+  /api/v2/cortex/threads:
+    post:
+      summary: Create a new thread.
+      tags:
+        - cortex-threads
+      description: Creates a thread and returns the thread uuid.
+      operationId: createThread
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                origin_application:
+                  type: string
+                  description: >-
+                    Name of the application that created the thread.
+                    This allows the user to group threads by application.
+                external_id:
+                  type: integer
+                  format: int64
+                  x-typescript-int64-as-string: true
+                  description: >-
+                    External identifier that binds this thread to an external conversation
+                    (for example a Slack thread). Provided by the caller and must be unique per
+                    user per origin_application; creating a second thread with the same
+                    external_id and origin_application returns 400. Use GET
+                    /api/v2/cortex/threads/by-external-id/{external_id} to resolve the thread on
+                    subsequent messages.
+                artifact_reference_ids:
+                  type: array
+                  items:
+                    type: string
+                  description: >-
+                    List of artifact external UUIDs to reference for shared thread
+                    continuation. When provided, the thread is created with an
+                    ARTIFACT_REFERENCE message linking it to the shared conversation.
+                parent_thread_id:
+                  type: string
+                  description: Optional id of a parent thread that this thread is associated with.
+                parent_thread_message_id:
+                  type: string
+                  description: Optional id of a message in the parent thread that this thread is associated with.
+                metadata:
+                  x-snowflake-undocumented: true
+                  type: object
+                  additionalProperties: true
+                  nullable: true
+                  description: >-
+                    Opaque metadata object.
+                    Max 1 KB (UTF-8 serialized). Only accepted when the metadata field feature is enabled.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+    get:
+      summary: Lists threads.
+      tags:
+        - cortex-threads
+      description: Lists all threads belonging to the user.
+      operationId: listThreads
+      parameters:
+        - in: query
+          name: origin_application
+          schema:
+            type: string
+          description: Filter the list of threads to this origin application.
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            minimum: 1
+            default: 100
+            maximum: 100
+          description: The number of threads returned
+        - in: query
+          name: last_thread_id
+          required: false
+          schema:
+            type: integer
+            format: int64
+            x-typescript-int64-as-string: true
+          description: >-
+            Last thread id received to set the offset for next batch of threads.
+            Can be empty for the first batch of threads.
+        - in: query
+          name: task_id
+          required: false
+          schema:
+            type: string
+          deprecated: true
+          description: >-
+            Deprecated. Use task_name instead.
+            Filter the list of threads to those belonging to this agent task ID.
+            When set, returns threads for the specified task (including threads
+            transitioned to INTERACTIVE). Mutually exclusive with origin_application
+            and task_name.
+        - in: query
+          name: task_name
+          required: false
+          schema:
+            type: string
+            maxLength: 255
+          description: >-
+            Filter the list of threads to those belonging to the named agent task
+            in the caller's personal database (SNOWFLAKE_INTELLIGENCE schema).
+            Mutually exclusive with origin_application and task_id.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ThreadMetadata'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/cortex/threads/search:
+    post:
+      summary: Search threads
+      tags:
+        - cortex-threads
+      description: >-
+        Searches threads belonging to the user using the provided query and returns
+        matching thread IDs in relevance order.
+      operationId: searchThreads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchThreadsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchThreadsResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/cortex/threads/by-external-id/{external_id}:
+    get:
+      summary: Find a thread by its external id.
+      tags:
+        - cortex-threads
+      description: >-
+        Returns the metadata of the thread bound to the given (origin_application, external_id) for
+        the calling user, or 404 if no such thread exists. The binding is 1:1, so at most one thread
+        is returned.
+      operationId: findThreadByExternalId
+      parameters:
+        - in: path
+          name: external_id
+          required: true
+          x-sf-path-param-non-identifier: true
+          schema:
+            type: integer
+            format: int64
+            x-typescript-int64-as-string: true
+          description: >-
+            External identifier the thread was created with.
+        - in: query
+          name: origin_application
+          required: true
+          schema:
+            type: string
+          description: >-
+            The origin application the thread was created with; scopes the external_id lookup.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadMetadata'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/cortex/threads/{id}:
+    get:
+      summary: Describe thread
+      tags:
+        - cortex-threads
+      description: >-
+        Describes a thread and returns a batch of messages in that thread based on the
+        page_size and the last_message_id, in descending order of creation.
+      operationId: describeThread
+      parameters:
+        - in: path
+          name: id
+          required: true
+          x-sf-path-param-non-identifier: true
+          schema:
+            type: integer
+            format: int64
+            x-typescript-int64-as-string: true
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            minimum: 1
+            default: 20
+            maximum: 100
+          description: The number of messages returned for this thread
+        - in: query
+          name: last_message_id
+          required: false
+          schema:
+            type: integer
+            format: int64
+            x-typescript-int64-as-string: true
+          description: >-
+            Last message id received to set the offset for next batch of messages.
+            Can be empty for the first batch of messages.
+        - in: query
+          name: message_type
+          required: false
+          schema:
+            type: string
+            enum:
+              - conversation
+              - compaction
+          description: >-
+            When set, filters returned messages to only those of the specified
+            type. Valid values: conversation, compaction.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescribeThreadsResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+    post:
+      summary: Update thread
+      tags:
+        - cortex-threads
+      description: Update a thread.
+      operationId: updateThread
+      parameters:
+        - in: path
+          name: id
+          required: true
+          x-sf-path-param-non-identifier: true
+          schema:
+            type: integer
+            format: int64
+            x-typescript-int64-as-string: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateThreadRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+    delete:
+      summary: Delete thread
+      tags:
+        - cortex-threads
+      description: Delete a thread and all the messages in that thread.
+      operationId: deleteThread
+      parameters:
+        - in: path
+          name: id
+          required: true
+          x-sf-path-param-non-identifier: true
+          schema:
+            type: integer
+            format: int64
+            x-typescript-int64-as-string: true
+      responses:
+        '200':
+          $ref: 'common.yaml#/components/responses/200SuccessResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+components:
+  schemas:
+    UpdateThreadRequest:
+      type: object
+      description: Specifies fields to update for a thread
+      properties:
+        thread_name:
+          type: string
+          description: >-
+            Name of thread
+        metadata:
+          x-snowflake-undocumented: true
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: >-
+            Opaque metadata object.
+            Max 1 KB (UTF-8 serialized). Only accepted when the metadata field feature is enabled.
+        last_read_message_id:
+          type: integer
+          format: int64
+          description: >-
+            Message ID being acknowledged as read by the client. The referenced message must exist
+            in this thread, but its role and type are unrestricted.
+    DescribeThreadsResponse:
+      type: object
+      description: A Cortex thread along with all the messages in the thread
+      properties:
+        metadata:
+          $ref: '#/components/schemas/ThreadMetadata'
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+    ThreadMetadata:
+      type: object
+      description: Specifies the metadata associated with a thread
+      required:
+        - thread_id
+      properties:
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: >-
+            UUID for thread
+        thread_name:
+          type: string
+          description: >-
+            Name of thread
+        origin_application:
+          type: string
+          description: >-
+            The application name which created the thread.
+        external_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: >-
+            External identifier that binds this thread to an external conversation, if any.
+        created_on:
+          type: integer
+          format: int64
+          readOnly: true
+          description: >-
+            Time when the thread was created in milliseconds since UNIX epoch.
+        updated_on:
+          type: integer
+          format: int64
+          readOnly: true
+          description: >-
+            Time when the thread was last updated in milliseconds since UNIX epoch, including a new
+            message, thread metadata update, or assistant-message read acknowledgement.
+        status:
+          type: string
+          enum:
+            - IDLE
+            - IN_PROGRESS
+            - WAITING_FOR_INPUT
+          readOnly: true
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)"
+          description: >-
+            State represented by the latest conversation message in the thread. IDLE means the
+            latest message needs no client input and there is no active agent run. IN_PROGRESS means
+            the latest message is a user message and its /agent:run is active. WAITING_FOR_INPUT
+            means the latest message is an assistant message with a tool use that needs client
+            approval or user input.
+        last_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          readOnly: true
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)"
+          description: >-
+            Message ID of the latest message written to this thread.
+        last_read_message_id:
+          type: integer
+          format: int64
+          readOnly: true
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)"
+          description: >-
+            Message ID most recently acknowledged as read by the client. The client sets this field
+            through UpdateThreadRequest. The referenced message must exist in this thread, but its
+            role and type are unrestricted and it is not compared to last_message_id.
+        artifact_reference_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: >-
+            Message ID of the ARTIFACT_REFERENCE message in this thread. Present
+            only for threads created with artifact_reference_ids (shared thread
+            continuation). Clients should use this as the parent_message_id when
+            sending the first follow-up message in a shared conversation.
+        metadata:
+          x-snowflake-undocumented: true
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)"
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: >-
+            Opaque metadata object. Only populated when the
+            metadata field feature is enabled server-side.
+    Message:
+      type: object
+      description: A message object stored in a thread
+      required:
+        - message_id
+        - message_payload
+      properties:
+        message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: >-
+            UUID for message
+        parent_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: >-
+            UUID for the parent message
+        created_on:
+          type: integer
+          format: int64
+          readOnly: true
+          description: >-
+            Time when the message was created in milliseconds since UNIX epoch.
+        role:
+          type: string
+          description: >-
+            The role that generated this message
+        message_payload:
+          type: string
+          description: >-
+            Message payload
+        request_id:
+          type: string
+          description: >-
+            Request ID for the original message
+        message_type:
+          type: string
+          enum:
+            - conversation
+            - compaction
+          description: >-
+            The type of the message. Present when message-type filtering is
+            enabled. Valid values: conversation, compaction.
+        artifact_id:
+          type: string
+          description: >-
+            If this message originated from a shared conversation artifact,
+            this field contains the artifact's external UUID.
+        agent:
+          $ref: "#/components/schemas/AgentInfo"
+    SearchThreadsRequest:
+      type: object
+      description: Request body for searching threads
+      properties:
+        query:
+          type: string
+          description: >-
+            Natural language search query.
+        agent_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: >-
+            When set, restricts the search to insights scoped to this agent.
+            When absent, the search is scoped to the calling user.
+        filter_expression:
+          type: string
+          description: >-
+            Optional CEL filter expression evaluated against each candidate insight
+            after vector search. Only insights for which the expression evaluates
+            to true are returned. If empty, no post-filtering is applied.
+            Available variables: insight_id (string), created_at (timestamp),
+            source_extractor_name (string), source_extractor_version (int),
+            metadata (map(string, dyn)).
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+          description: Maximum number of matching threads to return.
+        experimental:
+          x-snowflake-undocumented: true
+          type: string
+          description: >-
+            JSON-encoded object for experimental use. Forwarded to the memory service as-is.
+            Only accepted when the experimental API is enabled; returns 400 otherwise.
+        query_type:
+          type: string
+          enum: ["FUZZY", "REGEX"]
+          default: "FUZZY"
+          description: >-
+            How the query is interpreted. FUZZY performs a fuzzy text match
+            ranked by relevance; REGEX treats the query as a regular expression.
+    SearchThreadsResponse:
+      type: object
+      description: >-
+        Response containing matching thread IDs in relevance order.
+      properties:
+        threads:
+          type: array
+          items:
+            type: object
+            properties:
+              thread_id:
+                type: string
+                description: ID of the matching thread.
+        debug:
+          x-snowflake-undocumented: true
+          type: object
+          additionalProperties: true
+          x-field-extra-annotation: "@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)"
+          description: >-
+            Opaque JSON object returned by the memory service for experimental/debug
+            purposes. Only populated when the experimental API is enabled.
+    AgentInfo:
+      type: object
+      nullable: true
+      readOnly: true
+      description: Information about the agent that generated this message, if any.
+      properties:
+        database:
+          type: string
+          description: The database containing the agent.
+        schema:
+          type: string
+          description: The schema containing the agent.
+        name:
+          type: string
+          description: The name of the agent.
+
+  securitySchemes:
+    KeyPair:
+      $ref: 'common.yaml#/components/securitySchemes/KeyPair'
+    ExternalOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/ExternalOAuth'
+    SnowflakeOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/SnowflakeOAuth'
+    ProgrammaticAccessToken:
+      $ref: 'common.yaml#/components/securitySchemes/ProgrammaticAccessToken'
+security:
+  - KeyPair: []
+  - ExternalOAuth: []
+  - SnowflakeOAuth: []
+  - ProgrammaticAccessToken: []

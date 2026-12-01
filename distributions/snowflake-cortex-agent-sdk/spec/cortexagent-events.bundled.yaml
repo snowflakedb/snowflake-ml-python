@@ -1,0 +1,4610 @@
+# Generated file. DO NOT EDIT.
+openapi: 3.1.0
+info:
+  title: Cortex Agent REST API
+  description: OpenAPI 3.1 specification for the Cortex Agent REST API
+  version: 1.0.0
+  contact:
+    email: support@snowflake.com
+  license:
+    url: https://snowflake.com
+    name: Not licensed
+paths:
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:run:
+    post:
+      x-sf-custom-impl: true
+      summary: Send a Cortex Data Agent Run Request.
+      description: |
+        Send a Cortex Data Agent Run Request to get results.
+      operationId: dataAgentRun
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: '#/components/parameters/database'
+        - $ref: '#/components/parameters/schema'
+        - $ref: '#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataAgentRunRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ServerSentEvent'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackgroundAgentRunResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '405':
+          $ref: '#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: '#/components/responses/408RequestTimeout'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+  /api/v2/cortex/agent:run:
+    post:
+      summary: Send a Cortex Agent Run Request.
+      tags:
+        - cortex-lite-agent
+      description: Send a Cortex Agent Run Request to get results.
+      operationId: agentRun
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LiteAgentRunRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ServerSentEvent'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackgroundAgentRunResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '405':
+          $ref: '#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: '#/components/responses/408RequestTimeout'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+  /api/v2/cortex/agent/runs/{run_id}:
+    get:
+      x-sf-custom-impl: true
+      summary: Stream Agent Run
+      description: |
+        Connect to an Agent Run and stream its output. The Server-Sent Events returned match exactly
+        the events returned by the streaming `agent:run` API.
+
+        If the `starting_after` query parameter is not provided, all events are returned. If provided,
+        only events with a greater sequence number are returned (non-inclusive).
+
+        The events of an Agent Run are accessible via this endpoint while the run is active and for up
+        to 5 minutes after it completes. After that, connecting to a previously completed run returns a
+        409 Conflict, in which case the full agent response can be retrieved from a thread.
+      operationId: streamAgentRun
+      tags:
+        - cortex-agent-runs
+      parameters:
+        - $ref: '#/components/parameters/run_id'
+        - $ref: '#/components/parameters/starting_after'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ServerSentEvent'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '405':
+          $ref: '#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: '#/components/responses/408RequestTimeout'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+  /api/v2/cortex/agent/runs/{run_id}/cancel:
+    post:
+      x-sf-custom-impl: true
+      summary: Cancel Agent Run
+      description: |
+        Cancel an actively running Agent Run. Any partial output from the run will be saved
+        to the thread and billed accordingly.
+
+        Returns a `CancelAgentRunResponse` object. If partial output was saved to the thread,
+        `metadata.assistant_message_id` will be present and can be used as the `parent_message_id`
+        for follow-up requests to continue the conversation.
+
+        If the run has already completed or been canceled, returns 409 Conflict.
+      operationId: cancelAgentRun
+      tags:
+        - cortex-agent-runs
+      parameters:
+        - $ref: '#/components/parameters/run_id'
+      responses:
+        '200':
+          description: Run successfully canceled. Returns metadata about the canceled run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelAgentRunResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '405':
+          $ref: '#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: '#/components/responses/408RequestTimeout'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+  /api/v2/databases/{database}/schemas/{schema}/agents:
+    post:
+      x-sf-custom-impl: true
+      summary: Create Cortex Agent.
+      description: |
+        Create Cortex Agent with attributes and specification.
+      operationId: createCortexAgent
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: '#/components/parameters/database'
+        - $ref: '#/components/parameters/schema'
+        - $ref: '#/components/parameters/createMode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/200SuccessResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '405':
+          $ref: '#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: '#/components/responses/408RequestTimeout'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:
+    put:
+      x-sf-custom-impl: true
+      summary: Update Cortex Agent Specification.
+      description: |
+        Update the attributes and specs of a Cortex Agent.
+      operationId: updateCortexAgent
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: '#/components/parameters/database'
+        - $ref: '#/components/parameters/schema'
+        - $ref: '#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAgentRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/200SuccessResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '405':
+          $ref: '#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: '#/components/responses/408RequestTimeout'
+        '409':
+          $ref: '#/components/responses/409Conflict'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+  /api/v2/cortex/agent:evaluate_permissions:
+    post:
+      x-snowflake-undocumented: true
+      summary: Evaluate the permissions of an agent run's tool calls.
+      description: Evaluates each tool call in tools and stores nothing; the tool calls are read from message_id on the thread, or from the last assistant message of local_history without one.
+      operationId: evaluatePermissions
+      tags:
+        - cortex-lite-agent-evaluate-permissions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PermissionEvaluationRequest'
+      responses:
+        '200':
+          description: One result per tool call, in request order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionEvaluationResponse'
+        '400':
+          $ref: '#/components/responses/400BadRequest'
+        '401':
+          $ref: '#/components/responses/401Unauthorized'
+        '403':
+          $ref: '#/components/responses/403Forbidden'
+        '404':
+          $ref: '#/components/responses/404NotFound'
+        '500':
+          $ref: '#/components/responses/500InternalServerError'
+        '503':
+          $ref: '#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/504GatewayTimeout'
+components:
+  schemas:
+    ServerSentEvent:
+      oneOf:
+        - $ref: '#/components/schemas/ResponseEvent'
+        - $ref: '#/components/schemas/TextEvent'
+        - $ref: '#/components/schemas/TextDeltaEvent'
+        - $ref: '#/components/schemas/ResponseTextAnnotationEvent'
+        - $ref: '#/components/schemas/ThinkingEvent'
+        - $ref: '#/components/schemas/ThinkingDeltaEvent'
+        - $ref: '#/components/schemas/ThinkingStartedEvent'
+        - $ref: '#/components/schemas/ToolUseEvent'
+        - $ref: '#/components/schemas/ToolResultEvent'
+        - $ref: '#/components/schemas/ToolResultStatusEvent'
+        - $ref: '#/components/schemas/ToolUseStatusEvent'
+        - $ref: '#/components/schemas/SummarizationEvent'
+        - $ref: '#/components/schemas/AnalystToolResultDeltaEvent'
+        - $ref: '#/components/schemas/SqlExplanationToolResultDeltaEvent'
+        - $ref: '#/components/schemas/TableEvent'
+        - $ref: '#/components/schemas/ChartEvent'
+        - $ref: '#/components/schemas/MapEvent'
+        - $ref: '#/components/schemas/StatusEvent'
+        - $ref: '#/components/schemas/AssetEvent'
+        - $ref: '#/components/schemas/WarningEvent'
+        - $ref: '#/components/schemas/SubagentEvent'
+        - $ref: '#/components/schemas/IOGuardrailsEvent'
+        - $ref: '#/components/schemas/SuggestedQueriesEvent'
+        - $ref: '#/components/schemas/ErrorEvent'
+        - $ref: '#/components/schemas/MetadataEvent'
+        - $ref: '#/components/schemas/ExecutionTraceEvent'
+        - $ref: '#/components/schemas/DebugDeltaEvent'
+        - $ref: '#/components/schemas/SteeringQueuedEvent'
+        - $ref: '#/components/schemas/SteeringConsumedEvent'
+        - $ref: '#/components/schemas/SteeringRecalledEvent'
+        - $ref: '#/components/schemas/ServerToolBlocksEvent'
+        - $ref: '#/components/schemas/SkillSuggestionsEvent'
+      discriminator:
+        propertyName: event
+        mapping:
+          response: '#/components/schemas/ResponseEvent'
+          response.text: '#/components/schemas/TextEvent'
+          response.text.delta: '#/components/schemas/TextDeltaEvent'
+          response.text.annotation: '#/components/schemas/ResponseTextAnnotationEvent'
+          response.thinking: '#/components/schemas/ThinkingEvent'
+          response.thinking.delta: '#/components/schemas/ThinkingDeltaEvent'
+          response.thinking.started: '#/components/schemas/ThinkingStartedEvent'
+          response.tool_use: '#/components/schemas/ToolUseEvent'
+          response.tool_result: '#/components/schemas/ToolResultEvent'
+          response.summarization: '#/components/schemas/SummarizationEvent'
+          response.tool_result.status: '#/components/schemas/ToolResultStatusEvent'
+          response.tool_use.status: '#/components/schemas/ToolUseStatusEvent'
+          response.tool_result.analyst.delta: '#/components/schemas/AnalystToolResultDeltaEvent'
+          response.tool_result.sql_explanation.delta: '#/components/schemas/SqlExplanationToolResultDeltaEvent'
+          response.table: '#/components/schemas/TableEvent'
+          response.chart: '#/components/schemas/ChartEvent'
+          response.map: '#/components/schemas/MapEvent'
+          response.status: '#/components/schemas/StatusEvent'
+          response.asset: '#/components/schemas/AssetEvent'
+          response.warning: '#/components/schemas/WarningEvent'
+          response.subagent.event: '#/components/schemas/SubagentEvent'
+          response.io_guardrails: '#/components/schemas/IOGuardrailsEvent'
+          response.suggested_queries: '#/components/schemas/SuggestedQueriesEvent'
+          error: '#/components/schemas/ErrorEvent'
+          metadata: '#/components/schemas/MetadataEvent'
+          execution_trace: '#/components/schemas/ExecutionTraceEvent'
+          debug.delta: '#/components/schemas/DebugDeltaEvent'
+          response.steering.queued: '#/components/schemas/SteeringQueuedEvent'
+          response.steering.consumed: '#/components/schemas/SteeringConsumedEvent'
+          response.steering.recalled: '#/components/schemas/SteeringRecalledEvent'
+          response.server_tool_blocks: '#/components/schemas/ServerToolBlocksEvent'
+          response.skill_suggestions: '#/components/schemas/SkillSuggestionsEvent'
+    Identifier:
+      type: string
+      description: A Snowflake object identifier. If the identifier contains spaces or special characters, the entire string must be enclosed in double quotes. Identifiers enclosed in double quotes are also case-sensitive.
+      pattern: ^"([^"]|"")+"|[a-zA-Z_][a-zA-Z0-9_$]*$
+      example: TEST_NAME
+      x-sf-sql-identifier: true
+    DisplayOnly:
+      x-snowflake-undocumented: true
+      type: boolean
+      description: |
+        Marks this content block as display-only: persisted and returned to clients, but
+        excluded from the history sent to the model. The mirror of `internalOnly`. Absent is
+        equivalent to false.
+    CortexSearchCitation:
+      type: object
+      required:
+        - type
+        - index
+        - search_result_id
+        - doc_id
+        - doc_title
+        - text
+      properties:
+        type:
+          type: string
+          description: The citation type (always `cortex_search_citation`)
+          const: cortex_search_citation
+        index:
+          description: The index of the citation in the search results.
+          type: integer
+        search_result_id:
+          description: The unique identifier for the search result.
+          type: string
+          example: cs_61987ff6-6d56-4695-83c0-1e7cfed818c7
+        doc_id:
+          description: The unique identifier for the document.
+          type: string
+          example: 4ac085cb-82d0-4eb4-94f3-2672aa0599a2
+        doc_title:
+          description: The title of the document.
+          type: string
+          example: Earnings Report
+        text:
+          description: The text excerpt from the document used as the citation.
+          type: string
+          example: The revenue for 2025 was...
+        stage_path:
+          description: |
+            The Snowflake stage path backing the cortex search service, when the service is
+            stage-backed. Combined with `relative_path`, resolves the citation back to the
+            source file in the stage (`<stage_path>/<relative_path>`). Omitted for
+            non-stage-backed services.
+          type: string
+          example: '@my_db.my_schema.my_stage/docs'
+        relative_path:
+          description: |
+            Path of the cited document relative to `stage_path`. Sourced from the
+            `RELATIVE_PATH` column returned by cortex search for stage-backed services.
+            Omitted when the service is not stage-backed or the column is empty.
+          type: string
+          example: 2025/earnings.pdf
+    WebSearchCitation:
+      type: object
+      x-snowflake-undocumented: true
+      required:
+        - type
+        - start_index
+        - end_index
+        - source_url
+        - text
+      properties:
+        type:
+          type: string
+          description: The citation type (always `web_search_citation`)
+          const: web_search_citation
+        start_index:
+          type: integer
+          description: The starting index of the citation in the text.
+        end_index:
+          type: integer
+          description: The ending index of the citation in the text.
+        source_url:
+          type: string
+          description: The URL of the source document.
+          example: https://snowflake.com
+        text:
+          type: string
+          description: The text excerpt from the source used as the citation.
+          example: Cortex Agents can answer questions from your structured and unstructured data
+    Annotation:
+      oneOf:
+        - $ref: '#/components/schemas/CortexSearchCitation'
+        - $ref: '#/components/schemas/WebSearchCitation'
+      discriminator:
+        propertyName: type
+        mapping:
+          cortex_search_citation: '#/components/schemas/CortexSearchCitation'
+          web_search_citation: '#/components/schemas/WebSearchCitation'
+    TextContent:
+      type: object
+      required:
+        - text
+      properties:
+        client_memory_recall:
+          x-snowflake-undocumented: true
+          type: string
+          description: Advisory recall completion on this user turn; retained content or an empty result. Not trusted server metadata.
+        text:
+          description: A text result from the agent
+          type: string
+          example: Lorem ipsum dolor...
+        annotations:
+          description: Any annotations attached to the text result (e.g. citations)
+          type: array
+          items:
+            $ref: '#/components/schemas/Annotation'
+        is_elicitation:
+          x-snowflake-undocumented: true
+          description: |
+            Deprecated. Whether this text content is the agent asking for more
+            information from the end user. Preserved so historical thread
+            payloads that stored this field still decode through the
+            OpenAPI-generated strict decoder.
+          type: boolean
+          deprecated: true
+        is_user_prompt:
+          x-snowflake-undocumented: true
+          description: |
+            Whether this text block is the user's actual prompt (as opposed to injected system context).
+            Set by the CoCo CLI client on user-role messages posted to the thread via GS.
+            https://github.com/snowflake-eng/cortex/blob/0ec5e427158/cortexagent/cortexcode/packages/sdk/src/session/sessionFileIO.ts#L120
+          type: boolean
+        loggable:
+          x-snowflake-undocumented: true
+          description: |
+            Deprecated synonym for is_user_prompt. GS's internal schema maps is_user_prompt <-> loggable
+            (see request.go Loggable/ShouldLog), so stored thread payloads may contain either or both.
+            Preserved here so thread payloads round-trip correctly through the OpenAPI-generated strict decoder.
+            https://github.com/snowflake-eng/cortex/blob/645a9b48251/cortexagent/codingagent/coco/src/types/streaming.ts#L180
+            https://github.com/snowflake-eng/cortex/blob/645a9b48251/cortexagent/orchestrator/schema/request.go#L59
+          type: boolean
+          deprecated: true
+        message_id:
+          x-snowflake-undocumented: true
+          description: |
+            The server-assigned thread message ID stamped onto each content block by the CoCo CLI
+            client before posting user messages to the thread via GS. Used for multi-turn merging.
+            Only appears on role:user messages.
+            https://github.com/snowflake-eng/cortex/blob/c19ef5b2062/cortexagent/cortexcode/packages/sdk/src/conversation/ConversationHistory.ts#L195
+          type: string
+        internalOnly:
+          x-snowflake-undocumented: true
+          description: |
+            Client-side flag marking this content block as internal (not shown to the user in the UI).
+            Set by the CoCo CLI on system-reminder and other injected content blocks.
+            Only appears on role:user messages.
+            https://github.com/snowflake-eng/cortex/blob/6294c815f4f/cortexagent/cortexcode/packages/sdk/src/utils/internalContent.ts#L53
+          type: boolean
+        displayText:
+          x-snowflake-undocumented: true
+          description: |
+            Optional display text override for this content block. Used by the CoCo CLI plugin
+            system to show a human-readable label for plugin command invocations.
+            Only appears on role:user messages.
+            https://github.com/snowflake-eng/cortex/blob/8df2b42e1ce/cortexagent/cortexcode/packages/sdk/src/plugins/pluginCommandLoader.ts#L32
+          type: string
+    TextContentItem:
+      allOf:
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              description: The content type (always `text`).
+              const: text
+            display_only:
+              $ref: '#/components/schemas/DisplayOnly'
+        - $ref: '#/components/schemas/TextContent'
+    ThinkingContent:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          description: Thinking tokens from the agent
+          type: string
+          example: To answer your question I must...
+        signature:
+          description: The signature of the thinking token
+          type: string
+    ThinkingContentItem:
+      type: object
+      required:
+        - type
+        - thinking
+      properties:
+        type:
+          type: string
+          description: The content type (always `thinking`).
+          const: thinking
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        thinking:
+          description: The thinking content.
+          $ref: '#/components/schemas/ThinkingContent'
+    Grant:
+      x-snowflake-undocumented: true
+      description: What an option would remember, as a pattern the client can match later.
+      type: object
+      required:
+        - kind
+        - pattern
+      properties:
+        kind:
+          type: string
+          description: 'Matcher kind: bash_exact, bash_subcommand, bash_command, file_read, file_write, sql_db_schema, sql_use_role, web_domain, mcp_tool, mcp_server, tool_name. Each kind is produced by, and its matching semantics defined by, https://github.com/snowflake-eng/cortex/blob/master/cortexagent/orchestrator/trust/grantoptions/builder.go'
+        pattern:
+          type: string
+          description: Matcher argument, e.g. `git log:*`, `./src/**`, `*.example.com`.
+    GrantOption:
+      x-snowflake-undocumented: true
+      description: A single permission choice the user may pick for a tool use.
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          description: Stable identifier the client echoes back in the permission decision.
+        label:
+          type: string
+          description: Human-readable label for the choice.
+        deny:
+          type: boolean
+          description: Whether choosing this option denies the tool use.
+        grant:
+          $ref: '#/components/schemas/Grant'
+    ToolUsePermission:
+      type: object
+      description: |
+        Permission metadata for a tool use. A non-empty options list means the
+        client must prompt the user for approval before the tool is executed.
+      required:
+        - options
+      properties:
+        options:
+          type: array
+          items:
+            type: string
+          description: |
+            The complete set of valid options the user may choose from, including "Deny" to deny permission.
+            Superseded by grant_options, which carries the same choices plus the grant each one would remember.
+          example: '["Allow Once", "Deny"]'
+        grant_options:
+          type: array
+          description: Server-authored structured permission options for this tool use.
+          items:
+            $ref: '#/components/schemas/GrantOption'
+          x-snowflake-undocumented: true
+        verdict:
+          type: string
+          enum:
+            - allow
+            - ask
+            - deny
+          description: |
+            The server's permission decision for this tool use.
+            `allow` means no prompt is needed. `ask` means prompt before executing, and
+            options / grant_options carry the choices. `deny` means the server refused and no prompt
+            can change that.
+            Every tool use carries one of those three, including ones the server executes itself.
+            For those, `ask` describes a prompt that will not happen, which is harmless because the
+            client is not deciding them; the point is that the field never requires interpretation.
+            Absent therefore means exactly one thing: a server predating this field. Treat absent as
+            `ask`.
+            risk_level and the classification facts are the evidence behind this decision, not the
+            decision itself.
+          example: ask
+          x-snowflake-undocumented: true
+    ToolClassificationBashSubCommand:
+      type: object
+      description: A single sub-command parsed from a bash command.
+      properties:
+        command:
+          type: string
+          description: The full text of the sub-command.
+        base_command:
+          type: string
+          description: The base program invoked by the sub-command.
+        dangerous_flags:
+          type: array
+          description: Flags passed to the sub-command that are considered dangerous.
+          items:
+            type: string
+        sensitive_paths_touched:
+          type: array
+          description: Sensitive filesystem paths accessed by the sub-command.
+          items:
+            type: string
+        has_env_assignment_prefix:
+          type: boolean
+          description: Whether the sub-command is prefixed with one or more environment variable assignments (for example `FOO=bar cmd`). `base_command` skips the assignments to report the program actually invoked, so this is the only signal that they were present.
+    ToolClassificationBashRedirect:
+      type: object
+      description: A single file redirection, with the operator that produced it.
+      properties:
+        target:
+          type: string
+          description: The redirection target as written, with quotes stripped.
+        op:
+          type: string
+          description: 'Operator class: REDIRECT_OP_WRITE_TRUNCATE (`>`, `&>`, `>|`), REDIRECT_OP_WRITE_APPEND (`>>`, `&>>`), or REDIRECT_OP_READ (`<`).'
+    ToolClassificationBashFacts:
+      type: object
+      description: Bash-specific facts extracted from the command.
+      properties:
+        sub_commands:
+          type: array
+          description: The individual sub-commands parsed from the bash command.
+          items:
+            $ref: '#/components/schemas/ToolClassificationBashSubCommand'
+        has_shell_expansion:
+          type: boolean
+          description: Whether the command uses shell expansion.
+        has_command_substitution:
+          type: boolean
+          description: Whether the command uses command substitution.
+        redirect_targets:
+          type: array
+          description: Redirection targets in the command, excluding safe sinks such as /dev/null. Carries no operator, so reads and writes are indistinguishable here; prefer `redirects`, which reports every file redirect together with its operator.
+          items:
+            type: string
+        redirects:
+          type: array
+          description: Every file redirection in the command with its operator, safe sinks and read redirections included. A client's full write set is this list filtered to the WRITE ops, unioned with `file_writes`.
+          items:
+            $ref: '#/components/schemas/ToolClassificationBashRedirect'
+        file_writes:
+          type: array
+          description: Write targets that are not redirections (for example `sed -i`, `sort -o`, `tee`, `dd of=`), extracted from the command's arguments. Literal argument tokens, not resolved against any working directory — the server does not know the client's cwd.
+          items:
+            type: string
+        has_network_socket_path:
+          type: boolean
+          description: Whether the command references a network socket path.
+        dangerous_patterns:
+          type: array
+          description: Dangerous patterns detected in the command.
+          items:
+            type: string
+    SqlClassification:
+      type: object
+      description: Classification facts for a single SQL statement.
+      properties:
+        statement:
+          type: string
+        statement_type:
+          type: string
+        category:
+          type: string
+        write_database_name:
+          type: string
+        write_schema_name:
+          type: string
+        target_role:
+          type: string
+    ToolClassificationSql:
+      type: object
+      description: SQL-specific classification facts.
+      properties:
+        statements:
+          type: array
+          description: Per-statement SQL classification facts.
+          items:
+            $ref: '#/components/schemas/SqlClassification'
+    ToolClassificationFileFacts:
+      type: object
+      description: File-tool facts (path and scope) extracted from the tool input.
+      properties:
+        operation:
+          type: string
+          description: 'Access kind: FILE_OP_READ or FILE_OP_WRITE.'
+        paths:
+          type: array
+          items:
+            type: string
+          description: Filesystem path(s) the tool targets, as written in the tool input (not resolved against a working directory beyond the client's scope dirs).
+        in_scope:
+          type: boolean
+          description: Whether every targeted path is within the client-supplied scope dirs (working dir, added dirs, git root). Reads in scope are auto-approvable.
+    ToolClassification:
+      type: object
+      description: Trust classification for the tool use.
+      properties:
+        risk_level:
+          type: string
+          description: Risk level string from the server trust analyzer (e.g. RISK_LEVEL_NONE, RISK_LEVEL_MEDIUM, RISK_LEVEL_HIGH).
+        reasons:
+          type: array
+          items:
+            type: string
+          description: Human-readable reasons for the risk classification.
+        auto_mode_accepted:
+          type: boolean
+          description: True when the auto-mode LLM classifier accepted a tool that the rule-based analyzer blocked. The analyzer's risk_level is preserved (the band is not lowered to RISK_LEVEL_NONE); the permission flow auto-accepts on this flag just as it does on a RISK_LEVEL_NONE verdict. Use it to distinguish LLM-accept from rule-accept in telemetry.
+          x-snowflake-undocumented: true
+        bash_facts:
+          $ref: '#/components/schemas/ToolClassificationBashFacts'
+          x-snowflake-undocumented: true
+        sql:
+          $ref: '#/components/schemas/ToolClassificationSql'
+          x-snowflake-undocumented: true
+        file_facts:
+          $ref: '#/components/schemas/ToolClassificationFileFacts'
+          x-snowflake-undocumented: true
+    ToolUseSkillSource:
+      type: object
+      description: |
+        Where the skill named by a `skill` tool use lives, so the client knows
+        whether it has to fetch the skill before running it.
+
+        Same shape as the request-side skill source, but a distinct enum: a
+        request says where an agent spec puts a skill, whereas this also has to
+        express "already on the client", which no spec can declare.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - STAGE
+            - LOCAL
+          description: |
+            - STAGE: the skill lives in a Snowflake stage and is not in the
+              client's own catalog — currently one the account's default agent
+              profile contributed. The client fetches `path` before running it.
+            - LOCAL: the client declared this skill itself and its files are
+              already on disk. No fetch; resolve the name locally.
+          example: STAGE
+        path:
+          type: string
+          description: |
+            For STAGE: the stage directory holding the skill, for example
+            "@db.schema.stage/my_skill". The whole directory is the skill, not
+            just SKILL.md.
+
+            For LOCAL: the base path the client itself declared for the skill,
+            echoed back. May be absent.
+          example: '@my_db.my_schema.skills/repo_audit'
+    ToolUse:
+      type: object
+      required:
+        - tool_use_id
+        - type
+        - name
+        - input
+        - client_side_execute
+      properties:
+        tool_use_id:
+          type: string
+          description: Unique identifier for this tool use. Can be used to associated tool results.
+          example: toolu_123
+        type:
+          type: string
+          description: The type of the tool (e.g. cortex_search, cortex_analyst_text_to_sql)
+          example: cortex_analyst_text_to_sql
+        name:
+          type: string
+          description: The unique identifier for this tool instance
+          example: my_cortex_analyst_semantic_view
+        input:
+          type: object
+          description: The structured input for this tool. The schema of this object should will vary depending on the tool spec.
+          example: '{"location": "San Francisco, CA"}'
+        client_side_execute:
+          type: boolean
+          description: Whether the tool use is executed on the client side.
+          example: true
+        mcp_server_fqn:
+          type: string
+          description: Fully-qualified name of the MCP server object backing this tool, for server_mcp tools. Clients use it to map the tool use to a connector without parsing the sanitized, possibly-truncated name. Empty for non-MCP tools.
+          example: '"MY_DB"."PUBLIC"."NATOMA_SLACK"'
+          x-snowflake-undocumented: true
+        permission:
+          $ref: '#/components/schemas/ToolUsePermission'
+        signature:
+          type: string
+          format: byte
+          description: |
+            Opaque signature for Gemini 3+ models that must be preserved and returned
+            in subsequent requests for function calling to work correctly. This field
+            is automatically handled by the API and should be passed through unchanged.
+          x-snowflake-undocumented: true
+        orchestration_model:
+          type: string
+          description: |
+            Model that produced this tool use. Clients running detached from a
+            server thread persist this and return it on the assistant message so
+            the orchestrator can tell whether a replayed signature came from the
+            same provider. Pass through unchanged.
+          x-snowflake-undocumented: true
+        classification:
+          $ref: '#/components/schemas/ToolClassification'
+          x-snowflake-undocumented: true
+        skill_source:
+          $ref: '#/components/schemas/ToolUseSkillSource'
+          x-snowflake-undocumented: true
+    ToolUseContentItem:
+      type: object
+      required:
+        - type
+        - tool_use
+      properties:
+        type:
+          type: string
+          description: The content type (always `tool_use`).
+          const: tool_use
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        tool_use:
+          description: The tool use.
+          $ref: '#/components/schemas/ToolUse'
+    ToolResultContentText:
+      type: object
+      required:
+        - type
+        - text
+      properties:
+        type:
+          type: string
+          description: The type of result (always `text`)
+          const: text
+        text:
+          description: The result text
+          type: string
+          example: The answer is 42
+    ToolResultContentJSON:
+      type: object
+      required:
+        - type
+        - json
+      properties:
+        type:
+          type: string
+          description: The type of result (always `json`)
+          const: json
+        json:
+          description: Structured output from a tool. The schema varies depending on the tool type.
+          type: object
+          example: '{"answer": 42}'
+    ImageData:
+      x-snowflake-undocumented: true
+      description: |
+        Image data that can be provided as base64-encoded content or as a URL/stage path.
+        Supports both inline base64 images and references to Snowflake stage files.
+      type: object
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          description: |
+            The image source type.
+            - `base64`: Image data is provided as base64-encoded string
+            - `url`: Image is referenced by URL or Snowflake stage path (starting with @)
+          enum:
+            - base64
+            - url
+          example: url
+        media_type:
+          type: string
+          description: |
+            MIME type of the image. Required for base64 type, optional for url type.
+            Supported types depend on the model being used.
+            Common types: image/jpeg, image/png, image/gif, image/webp, image/heic, image/heif
+          example: image/png
+        data:
+          type: string
+          description: |
+            The image data or reference.
+            - For `type: base64`: Base64-encoded image content
+            - For `type: url`: URL or Snowflake stage path (e.g., @~/image.png, https://example.com/image.jpg)
+          example: '@~/my_images/chart.png'
+    ToolResultContentImage:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - type
+      description: |
+        Image content returned by a tool.
+        This is used when tools generate or process images and return them in the result.
+      properties:
+        type:
+          type: string
+          description: The type of result (always `image`)
+          const: image
+        source:
+          $ref: '#/components/schemas/ImageData'
+          description: |
+            Image data returned by the tool.
+            Can be base64-encoded or a reference to a Snowflake stage path.
+        image:
+          $ref: '#/components/schemas/ImageData'
+          x-snowflake-undocumented: true
+          description: |
+            CoCo CLI uses `image` instead of `source` for image tool result content.
+            Consider migrating to `source` in the future.
+            https://github.com/snowflake-eng/cortex/blob/9c94f007dc4/cortexagent/cortexcode/packages/sdk/src/conversation/types.ts#L12
+    FileSource:
+      x-snowflake-undocumented: true
+      description: |
+        Modern file source format used in tool results and agent responses.
+        Supports three types of file sources: text files with inline content,
+        base64-encoded PDF files, and files referenced by URL or Snowflake stage path.
+
+        This format is used when tools return document content in tool_results.
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: |
+            The type of file source. Determines which other fields are required:
+            - `text`: Inline text content (requires `data` field with `media_type='text/plain'`)
+            - `base64`: Base64-encoded file (requires `data` field with `media_type='application/pdf'`)
+            - `url`: File referenced by URL or stage path (requires `url` field)
+          enum:
+            - text
+            - base64
+            - url
+          example: url
+        data:
+          type: string
+          description: |
+            File content for `type='text'` or `type='base64'`.
+            - For `type='text'`: Plain text content of the file
+            - For `type='base64'`: Base64-encoded PDF file content
+
+            Required when type is 'text' or 'base64', ignored for 'url'.
+          example: ''
+        url:
+          type: string
+          description: |
+            URL or Snowflake stage path to the file for `type='url'`.
+
+            Supported formats:
+            - Snowflake stage path: Must start with @ (e.g., @~/file.pdf, @database.schema.stage/file.pdf)
+            - External URL: Must use http:// or https:// protocol
+
+            Required when type is 'url', ignored for 'text' and 'base64'.
+          example: '@~/documents/report.pdf'
+        media_type:
+          type: string
+          description: |
+            MIME type of the file. Required format depends on the source type:
+            - For `type='text'`: Must be 'text/plain'
+            - For `type='base64'`: Must be 'application/pdf'
+            - For `type='url'`: Can be various types (PDF, CSV, Excel, text/plain, etc.)
+
+            Supported types for URL sources include:
+            - application/pdf
+            - text/plain
+            - text/csv
+            - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet (Excel)
+          example: application/pdf
+    ToolResultContentDocument:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - type
+        - source
+      description: |
+        Document content returned by a tool.
+        Can be text, base64-encoded PDFs, and URLs/stage paths.
+      properties:
+        type:
+          type: string
+          description: The type of result (always `document`)
+          const: document
+        source:
+          $ref: '#/components/schemas/FileSource'
+          description: |
+            File source returned by the tool.
+            Supports text files, base64-encoded PDFs, and file references.
+    ToolResultContent:
+      oneOf:
+        - $ref: '#/components/schemas/ToolResultContentText'
+        - $ref: '#/components/schemas/ToolResultContentJSON'
+        - $ref: '#/components/schemas/ToolResultContentImage'
+        - $ref: '#/components/schemas/ToolResultContentDocument'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/ToolResultContentText'
+          json: '#/components/schemas/ToolResultContentJSON'
+          image: '#/components/schemas/ToolResultContentImage'
+          document: '#/components/schemas/ToolResultContentDocument'
+    ToolResult:
+      type: object
+      required:
+        - tool_use_id
+        - name
+        - content
+        - status
+      properties:
+        tool_use_id:
+          type: string
+          description: Unique identifier for this tool use. Can be used to associated tool results.
+          example: toolu_123
+        type:
+          type: string
+          description: The type of the tool (e.g. cortex_search, cortex_analyst_text_to_sql)
+          example: cortex_analyst_text_to_sql
+        name:
+          type: string
+          description: The unique identifier for this tool instance
+          example: my_cortex_analyst_semantic_view
+        content:
+          type: array
+          description: The content on the tool result
+          items:
+            $ref: '#/components/schemas/ToolResultContent'
+          example: |
+            [
+              {
+                "type": "json",
+                "json": {
+                  "answer": 42
+                }
+              }
+            ]
+        status:
+          type: string
+          description: The status of tool execution
+          example: success
+    ToolResultContentItem:
+      type: object
+      required:
+        - type
+        - tool_result
+      properties:
+        type:
+          type: string
+          description: The content type (always `tool_result`).
+          const: tool_result
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        tool_result:
+          description: The tool result.
+          $ref: '#/components/schemas/ToolResult'
+        message_id:
+          x-snowflake-undocumented: true
+          description: |
+            The server-assigned thread message ID stamped onto each content block by the CoCo CLI
+            client before posting user messages to the thread via GS. Used for multi-turn merging.
+            Only appears on role:user messages.
+            https://github.com/snowflake-eng/cortex/blob/c19ef5b2062/cortexagent/cortexcode/packages/sdk/src/conversation/ConversationHistory.ts#L199
+          type: string
+    ToolResultsContentItem:
+      deprecated: true
+      x-snowflake-undocumented: true
+      description: |
+        DEPRECATED field, avoid writing to this field, use `tool_result` instead.
+        The switch from `tool_results` to `tool_result` happened in:
+        https://github.com/snowflake-eng/cortex/commit/cc89a9ff1cc
+        Included in this schema to accurately reflect the schema of some of the persisted threads.
+      type: object
+      required:
+        - type
+        - tool_results
+      properties:
+        type:
+          type: string
+          description: The content type (always `tool_results`).
+          const: tool_results
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        tool_results:
+          description: The tool result.
+          $ref: '#/components/schemas/ToolResult'
+    RowType:
+      type: object
+      properties:
+        name:
+          description: Name of the column.
+          type: string
+          example: my_column
+        type:
+          description: Snowflake data type of the column. (https://docs.snowflake.com/en/sql-reference/intro-summary-data-types)
+          type: string
+          example: VARCHAR
+        length:
+          description: Length of the column.
+          type: integer
+        precision:
+          description: Precision of the column.
+          type: integer
+        scale:
+          description: Scale of the column.
+          type: integer
+        nullable:
+          description: Specifies whether or not the column is nullable.
+          type: boolean
+      required:
+        - name
+        - type
+        - length
+        - precision
+        - scale
+        - nullable
+    ResultSetMetaData:
+      type: object
+      properties:
+        partition:
+          description: The index number of the partition.
+          type: integer
+        numRows:
+          description: The total number of rows of results.
+          type: integer
+        format:
+          description: Format of the data in the result set.
+          type: string
+          example: jsonv2
+        rowType:
+          description: Description of the columns in the result.
+          type: array
+          items:
+            $ref: '#/components/schemas/RowType'
+      required:
+        - partition
+        - numRows
+        - format
+        - rowType
+    ResultSet:
+      type: object
+      required:
+        - statementHandle
+        - resultSetMetaData
+        - data
+      properties:
+        statementHandle:
+          description: The query id.
+          type: string
+          example: 707787a0-a684-4ead-adb0-3c3b62b043d9
+        resultSetMetaData:
+          description: Metadata on the result set.
+          $ref: '#/components/schemas/ResultSetMetaData'
+        data:
+          type: array
+          description: 2D array representing the data
+          example: '[["row1 col1", "row1 col2"],["row2 col1", "row2 col2"]]'
+          items:
+            type: array
+            items:
+              type: string
+    TableContent:
+      type: object
+      required:
+        - tool_use_id
+        - query_id
+      properties:
+        tool_use_id:
+          description: The ID of the tool use that generated this table
+          type: string
+          example: toolu_123
+        query_id:
+          description: The query id of the sql query that generated this data
+          type: string
+          example: 6ac75378-6337-48a6-80ab-6de48dd680eb
+        result_set:
+          description: The SQL results to render a table. Matches the schema from Snowflake's SQL API ResultSet (https://docs.snowflake.com/en/developer-guide/sql-api/reference#resultset)
+          $ref: '#/components/schemas/ResultSet'
+        title:
+          description: The title for this table
+          type: string
+          example: Revenue by Month
+    TableContentItem:
+      type: object
+      required:
+        - type
+        - table
+      properties:
+        type:
+          type: string
+          description: The content type (always `table`).
+          const: table
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        table:
+          description: The table.
+          $ref: '#/components/schemas/TableContent'
+    ChartContent:
+      type: object
+      required:
+        - chart_spec
+        - tool_use_id
+      properties:
+        tool_use_id:
+          description: The ID of the tool use that generated this chart
+          type: string
+          example: toolu_123
+        chart_spec:
+          description: The vega-lite chart specification serialized as a string
+          type: string
+          example: '{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{...},"mark":"bar"}'
+        analyst_tool_use_id:
+          x-snowflake-undocumented: true
+          description: The tool use id of the Cortex Analyst tool call that generated the data for this chart. This is deprecated. Clients should use `tool_use_id` to fetch the chart tool use and from there find the Analyst tool use id if needed.
+          type: string
+          deprecated: true
+    ChartContentItem:
+      type: object
+      required:
+        - type
+        - chart
+      properties:
+        type:
+          type: string
+          description: The content type (always `chart`).
+          const: chart
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        chart:
+          description: The chart.
+          $ref: '#/components/schemas/ChartContent'
+    MapContent:
+      type: object
+      required:
+        - map_spec
+        - tool_use_id
+      properties:
+        tool_use_id:
+          description: The ID of the tool use that generated this map
+          type: string
+          example: toolu_123
+        map_spec:
+          description: The deck.gl MapSpec v1 specification serialized as a string. This is not Vega-Lite; it is rendered by a geospatial map renderer.
+          type: string
+          example: '{"version":1,"layer":{"type":"latlon","encoding":{"latColumn":"LAT","lonColumn":"LON"}},"data":{...}}'
+        analyst_tool_use_id:
+          x-snowflake-undocumented: true
+          description: The tool use id of the Cortex Analyst tool call that generated the data for this map. This is deprecated. Clients should use `tool_use_id` to fetch the map tool use and from there find the Analyst tool use id if needed.
+          type: string
+          deprecated: true
+    MapContentItem:
+      type: object
+      required:
+        - type
+        - map
+      properties:
+        type:
+          type: string
+          description: The content type (always `map`).
+          const: map
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        map:
+          description: The map.
+          $ref: '#/components/schemas/MapContent'
+    AssetContent:
+      type: object
+      x-snowflake-undocumented: true
+      required:
+        - path
+      properties:
+        path:
+          type: string
+          description: Snowflake stage filepath for the generated asset.
+          example: '@~/si/reports/summary.md'
+        description:
+          type: string
+          description: Optional human-readable description of the asset.
+          example: Executive summary report generated from the analysis.
+    AssetContentItem:
+      type: object
+      x-snowflake-undocumented: true
+      required:
+        - type
+        - asset
+      properties:
+        type:
+          type: string
+          description: The content type (always `asset`).
+          const: asset
+        display_only:
+          $ref: '#/components/schemas/DisplayOnly'
+        asset:
+          description: The file asset.
+          $ref: '#/components/schemas/AssetContent'
+    SuggestedQuery:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          description: The query
+          type: string
+    SuggestedQueriesContent:
+      type: object
+      required:
+        - suggested_queries
+      properties:
+        suggested_queries:
+          type: array
+          description: The suggested queries.
+          items:
+            $ref: '#/components/schemas/SuggestedQuery'
+    SuggestedQueriesContentItem:
+      x-snowflake-undocumented: true
+      allOf:
+        - type: object
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              description: The content type (always `suggested_queries`).
+              const: suggested_queries
+            display_only:
+              $ref: '#/components/schemas/DisplayOnly'
+        - $ref: '#/components/schemas/SuggestedQueriesContent'
+    ImageContentItem:
+      x-snowflake-undocumented: true
+      description: |
+        Image content provided inline as base64-encoded data.
+        Supports images for multimodal model processing.
+      type: object
+      required:
+        - type
+        - image
+      properties:
+        type:
+          type: string
+          description: The content type (always `image`).
+          const: image
+        image:
+          $ref: '#/components/schemas/ImageData'
+    DocumentSource:
+      x-snowflake-undocumented: true
+      type: object
+      description: Document source containing file metadata and location.
+      required:
+        - url
+        - file_name
+        - media_type
+      properties:
+        file_name:
+          type: string
+          description: Display name for the file.
+          example: Workday Org Chart User Guide.pdf
+        url:
+          type: string
+          description: |
+            Path to the file in a Snowflake stage.
+            Must start with @ symbol (e.g., @~/document.pdf, @database.schema.stage/file.pdf)
+          pattern: ^@.*
+          example: '@~/si/tmp_Workday Org Chart User Guide.pdf'
+        media_type:
+          type: string
+          description: |
+            MIME type of the document.
+            Supported types: application/pdf, text/plain, text/csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, etc.
+          example: application/pdf
+        text:
+          type: string
+          description: |
+            Optional text content for text documents. Typically empty for files uploaded to stage.
+          example: ''
+    DocumentContentItem:
+      x-snowflake-undocumented: true
+      description: |
+        Document content with a file uploaded to a Snowflake stage.
+        This is the legacy format used by file uploads. The file will be read from the stage
+        and its contents included in the message context.
+        Supports various file types including PDF, text files, CSV, Excel, and more.
+      type: object
+      required:
+        - type
+        - source
+      properties:
+        type:
+          type: string
+          description: The content type (always `document`).
+          const: document
+        source:
+          $ref: '#/components/schemas/DocumentSource'
+        text:
+          type: string
+          description: |
+            Optional text field (typically empty for stage files).
+          example: ''
+    PermissionEvaluationGrantOption:
+      type: object
+      description: One choice for an ask, which a decision on agent:run echoes as its grant_option.
+      required:
+        - type
+        - label
+      properties:
+        type:
+          type: string
+          enum:
+            - once
+            - session
+            - deny
+          description: Allow this call once, allow it and save grants for the session, or deny it.
+          example: session
+        label:
+          type: string
+          description: Human-readable label for the choice.
+          example: Always allow git push for this session
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
+          description: What a session choice saves; set only for session.
+    PermissionDecision:
+      type: object
+      description: |
+        Contains the user's decision on whether to allow a specific tool execution.
+        The decision field must match one of the options from the tool_use event's
+        permission.options list (e.g. "Allow Once" to approve, "Deny" to deny).
+        If denied, an optional reason can be provided which will be shown to the LLM.
+      required:
+        - tool_use_id
+        - decision
+      properties:
+        tool_use_id:
+          type: string
+          description: The ID of the tool_use this decision applies to.
+          example: toolu_abc123
+        decision:
+          type: string
+          description: |
+            Must match one of the options from the tool_use permission.options list.
+          example: Allow Once
+        reason:
+          type: string
+          description: |
+            Optional reason for denying permission. Only meaningful when decision is "Deny".
+            This reason will be shown to the LLM as an error message so it can respond appropriately.
+          example: I don't want to modify production config files
+        grant_option:
+          x-snowflake-undocumented: true
+          $ref: '#/components/schemas/PermissionEvaluationGrantOption'
+          description: The option chosen from the permission evaluation's grant_options, echoed exactly as received.
+          example:
+            type: session
+            label: Always allow git push for this session
+            grants:
+              - kind: bash_subcommand
+                pattern: git push:*
+        decision_origin:
+          x-snowflake-undocumented: true
+          type: string
+          enum:
+            - USER_SELECTION
+            - PERMISSION_REQUEST_HOOK
+          description: Whether the user or a PermissionRequest hook chose the option, for observability only.
+          example: USER_SELECTION
+    PermissionDecisionContentItem:
+      type: object
+      description: |
+        A user's decision to grant or deny permission for a tool execution that had permission options.
+        Sent by the client in the next request after receiving a tool_use event with non-empty permission options.
+      required:
+        - type
+        - permission_decision
+      properties:
+        type:
+          type: string
+          enum:
+            - permission_decision
+          description: Content type identifier.
+        permission_decision:
+          $ref: '#/components/schemas/PermissionDecision'
+    ArtifactReference:
+      x-snowflake-undocumented: true
+      description: |
+        Reference to an artifact, with the server-resolved versioned-stage
+        URL injected by GS. The orchestrator treats `versioned_stage_url`
+        as authoritative server data, not client input.
+      type: object
+      required:
+        - artifact_id
+        - versioned_stage_url
+      properties:
+        artifact_id:
+          type: string
+          description: |
+            Stable identifier for the artifact (e.g. the artifact's UUID).
+            Used as the sandbox sub-directory name under `/mnt/artifacts/`.
+          example: 01a0d9ec-9a17-7eed-8000-de2dba1d9a0a
+        versioned_stage_url:
+          type: string
+          description: |
+            Snowflake versioned-stage URL pointing at the artifact's live
+            version (e.g. `snow://artifact/<id>/versions/live/`). Resolved
+            by GS at request time; the orchestrator mounts this URL into
+            the sandbox.
+          example: snow://artifact/01a0d9ec-9a17-7eed-8000-de2dba1d9a0a/versions/live/
+    ArtifactContentItem:
+      x-snowflake-undocumented: true
+      description: |
+        References a Snowflake Intelligence artifact (e.g. a dashboard) whose
+        live versioned-stage contents should be auto-mounted into the agent's
+        sandbox under `/mnt/artifacts/<artifact_id>/` before the agent loop
+        starts. GS resolves the artifact's live versioned-stage URL at
+        request time (Artifact.getVersionedStage().getLiveVersionUrl())
+        and injects it into this block before forwarding the request to
+        the orchestrator. This block does not contribute to LLM-visible
+        message content.
+      type: object
+      required:
+        - type
+        - artifact
+      properties:
+        type:
+          type: string
+          description: The content type (always `artifact`).
+          const: artifact
+        artifact:
+          $ref: '#/components/schemas/ArtifactReference'
+    ArtifactContextTile:
+      x-snowflake-undocumented: true
+      description: |
+        One tile on the active dashboard tab, as the user saw it at ask time.
+        `query_id` is the handle a follow-up reads the tile's result from;
+        `status` says why a tile has none. Client input, not interpreted here.
+      type: object
+      required:
+        - tile_id
+        - type
+        - status
+      properties:
+        tile_id:
+          type: string
+          description: Matches the tile's `tile_id` in the mounted dashboard spec.
+          example: revenue-chart
+        type:
+          type: string
+          enum:
+            - chart
+            - table
+            - text
+          description: The tile's kind, as stored dashboards spell it.
+          example: chart
+        status:
+          type: string
+          enum:
+            - ready
+            - pending
+            - failed
+            - no_query
+          description: |
+            The tile's state at ask time. `no_query` is a text tile or a
+            chart/table with nothing runnable.
+          example: ready
+        query_id:
+          type: string
+          description: |
+            Snowflake statement handle of the result on screen, or of the
+            statement that failed. Absent when the client holds none.
+          example: 01bf3a2e-0000-1234-0000-0001a2b3c4d5
+        error_class:
+          type: string
+          enum:
+            - cancelled
+            - sql
+            - object_access
+            - permission
+            - no_warehouse
+            - timeout
+            - network
+            - platform
+            - unknown
+          description: Why the tile failed. Present only when `status` is `failed`.
+          example: permission
+    ArtifactContext:
+      x-snowflake-undocumented: true
+      description: |
+        Per-artifact browser state. None of these fields are interpreted anywhere
+        yet — they are declared so the strict decoder accepts the state the one
+        client that sends this block (Snowflake Intelligence, via PEP) already
+        sends, mirroring pep.workspace.v1.FilterBinding / VariableBinding and
+        pep.cortex.intelligence.v1.AgentMessageArtifactContextTile.
+
+        Unlike `ArtifactReference`, whose `versioned_stage_url` is resolved by GS
+        and treated as authoritative server data, this is entirely client input:
+        every field here mirrors the browser's own state objects and is not
+        interpreted here.
+      type: object
+      required:
+        - artifact_id
+      properties:
+        artifact_id:
+          type: string
+          description: |
+            Stable identifier for the artifact the filter state belongs to.
+            Matches the `artifact_id` of the corresponding `artifact` block.
+          example: 01a0d9ec-9a17-7eed-8000-de2dba1d9a0a
+        tab_id:
+          type: string
+          description: |
+            The dashboard tab the filter/variable state below was captured from.
+            Client input, not interpreted here.
+        filters:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: |
+            Free-form list of filter bindings, one per active filter. The shape
+            is owned by the client and not interpreted here.
+        variables:
+          type: object
+          additionalProperties: true
+          description: |
+            Free-form map of `{{ var(...) }}` binding id to its live value. The
+            shape is owned by the client and not interpreted here.
+        tiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactContextTile'
+          description: |
+            Every tile on `tab_id`, in the tab's authored order, with the live
+            state of the result the user is looking at. Accepted and not yet
+            interpreted here.
+    ArtifactContextContentItem:
+      x-snowflake-undocumented: true
+      description: |
+        Carries the filter state an artifact is currently displaying in the
+        user's browser, so a follow-up turn is answered under the filters the
+        user actually has applied rather than against the unbound dashboard
+        template.
+
+        This block is a companion to `artifact`, not a replacement: `artifact`
+        is what mounts the dashboard's versioned-stage contents into the
+        sandbox, so a request carrying only `artifact_context` has no artifact
+        to inspect. GS injects `artifact` for the artifacts the thread was
+        created with; the `artifact_id` here must name one of them.
+
+        Clients attach it to each turn carrying the state applied at ask time.
+        This block does not contribute to LLM-visible message content.
+      type: object
+      required:
+        - type
+        - artifact_context
+      properties:
+        type:
+          type: string
+          description: The content type (always `artifact_context`).
+          const: artifact_context
+        artifact_context:
+          $ref: '#/components/schemas/ArtifactContext'
+        internalOnly:
+          x-snowflake-undocumented: true
+          description: |
+            Client-side flag marking this content block as internal (not shown to the
+            user in the UI). Accepted and ignored on this block.
+          type: boolean
+        loggable:
+          x-snowflake-undocumented: true
+          description: |
+            Deprecated synonym for is_user_prompt, which applies only to text
+            blocks. Accepted and ignored on this block.
+          type: boolean
+          deprecated: true
+    MessageContentItem:
+      oneOf:
+        - $ref: '#/components/schemas/TextContentItem'
+        - $ref: '#/components/schemas/ThinkingContentItem'
+        - $ref: '#/components/schemas/ToolUseContentItem'
+        - $ref: '#/components/schemas/ToolResultContentItem'
+        - $ref: '#/components/schemas/ToolResultsContentItem'
+        - $ref: '#/components/schemas/TableContentItem'
+        - $ref: '#/components/schemas/ChartContentItem'
+        - $ref: '#/components/schemas/MapContentItem'
+        - $ref: '#/components/schemas/AssetContentItem'
+        - $ref: '#/components/schemas/SuggestedQueriesContentItem'
+        - $ref: '#/components/schemas/ImageContentItem'
+        - $ref: '#/components/schemas/DocumentContentItem'
+        - $ref: '#/components/schemas/PermissionDecisionContentItem'
+        - $ref: '#/components/schemas/ArtifactContentItem'
+        - $ref: '#/components/schemas/ArtifactContextContentItem'
+        - $ref: '#/components/schemas/ActualUserMessageContentItem'
+        - $ref: '#/components/schemas/CompactionContentItem'
+        - $ref: '#/components/schemas/SteerContentItem'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextContentItem'
+          thinking: '#/components/schemas/ThinkingContentItem'
+          tool_use: '#/components/schemas/ToolUseContentItem'
+          tool_result: '#/components/schemas/ToolResultContentItem'
+          tool_results: '#/components/schemas/ToolResultsContentItem'
+          table: '#/components/schemas/TableContentItem'
+          chart: '#/components/schemas/ChartContentItem'
+          map: '#/components/schemas/MapContentItem'
+          asset: '#/components/schemas/AssetContentItem'
+          suggested_queries: '#/components/schemas/SuggestedQueriesContentItem'
+          image: '#/components/schemas/ImageContentItem'
+          document: '#/components/schemas/DocumentContentItem'
+          permission_decision: '#/components/schemas/PermissionDecisionContentItem'
+          artifact: '#/components/schemas/ArtifactContentItem'
+          artifact_context: '#/components/schemas/ArtifactContextContentItem'
+          actual_user_message: '#/components/schemas/ActualUserMessageContentItem'
+          compaction: '#/components/schemas/CompactionContentItem'
+          steer: '#/components/schemas/SteerContentItem'
+    ActualUserMessageContentItem:
+      x-snowflake-undocumented: true
+      deprecated: true
+      description: |
+        DEPRECATED — DO NOT USE. Superseded by `Message.tags.actual_user_message`, which
+        carries the same payload as message-level metadata instead of a content block. Still
+        written, but only for Snowflake Intelligence and only as a transitional dual-write, so
+        that an orchestrator which reads just this block keeps working across a rolling deploy.
+        Delete in the release after that one — the write, this schema,
+        `AgentMessageContent.ActualUserMessage` and the legacy parse branch together. Threads
+        written before the dual-write carry only the block, so they lose the splice on their
+        next turn; that is one cache miss and self-heals, because that turn writes the tag.
+
+        Internal-only carrier block inside an assistant turn, holding the rendered latest
+        user turn (system reminders + injected context + the user's question) exactly as sent
+        to the LLM that turn, so later turns can splice it back in place of the raw user turn
+        and keep the cached request prefix byte-identical. Clients must ignore it.
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: The content type (always `actual_user_message`).
+          const: actual_user_message
+        internalOnly:
+          x-snowflake-undocumented: true
+          description: |
+            Always true for this block. Marks the content as internal (not shown to the
+            user in the UI). Clients rendering chat history must not render it.
+          type: boolean
+        actualUserMessage:
+          x-snowflake-undocumented: true
+          description: |
+            DEPRECATED — DO NOT USE; see `Message.tags.actual_user_message`. The rendered
+            latest-user-turn content blocks, in the order and shape sent to the LLM.
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageContentItem'
+    CompactionContentItem:
+      type: object
+      description: |
+        A prior conversation summary produced by the on-demand compaction endpoint
+        (agent:compact), carried back in by the client when continuing an agent run.
+        When provided, it is used as prior conversation context for the continued agent run.
+      required:
+        - type
+        - summary
+      properties:
+        type:
+          type: string
+          enum:
+            - compaction
+          description: Content type identifier.
+        summary:
+          type: string
+          maxLength: 1048576
+          description: The summary of the compacted conversation. Bounded to 1 MiB; requests exceeding this limit are rejected.
+          example: The user asked about Q3 revenue; the agent queried the SALES table and reported $4.2M.
+    SteerContent:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/TextContentItem'
+    SteerContentItem:
+      x-snowflake-undocumented: true
+      description: A consumed in-run user message persisted inside the enclosing assistant thread message.
+      type: object
+      required:
+        - type
+        - steer
+      properties:
+        type:
+          type: string
+          const: steer
+        steer:
+          $ref: '#/components/schemas/SteerContent'
+    MessageError:
+      type: object
+      description: |
+        Error details associated with a message that terminated with an error.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: The Snowflake error code.
+          example: '399504'
+        message:
+          type: string
+          description: The error message.
+          example: Error during execution
+    MessageTags:
+      type: object
+      description: |
+        Structured tags attached to a message (see Message.tags) — e.g. the
+        workspace mount a turn is attached to on the client side, or the model on
+        the assistant side. Fields are enumerated explicitly rather than left
+        opaque, so no separate schema documentation is needed and no size cap
+        applies.
+      properties:
+        workspace_mount:
+          type: string
+          description: |
+            Fully-qualified stage name of the workspace mount this turn is attached
+            to. Written server-side so the orchestrator can detect when a thread's
+            workspace mount changes across turns. Only applicable to cloud sandboxes
+            (CNG), where a workspace is mounted from a stage; absent/irrelevant for
+            other execution environments.
+        model:
+          type: string
+          description: |
+            The model used for orchestration inference on the turn that produced
+            this message (e.g. "claude-4-sonnet"). Written server-side on a thread; a client
+            holding its own conversation history returns the value the turn's response metadata
+            reported.
+        thinking_effort:
+          x-snowflake-undocumented: true
+          description: |
+            Internal-only: the thinking effort the orchestration model ran at on the turn that
+            produced this message (e.g. "max"). Completes `model`, which alone does not identify
+            the operating point when two configurations share a model. Absent when the turn ran
+            at no explicit effort. Written server-side on a thread; a client holding its own
+            conversation history returns the value the turn's response metadata reported, which
+            is the only way a later turn can tell which configuration this one ran at.
+          type: string
+        agent_settings:
+          x-snowflake-undocumented: true
+          description: |
+            Internal-only, written server-side on an assistant message when the run opted in with
+            experimental.CodingAgent.RecoverAgentSettingsFromLastResponse: an allow-listed snapshot
+            of the run's experimental settings (sandbox image, session, credentials by name,
+            notification flags). A later run on the thread that opts in merges it under its own
+            experimental block, so clients need not resend them. Never sent to the LLM; never
+            holds secret values. Clients must ignore it.
+          type: object
+          additionalProperties: true
+        actual_user_message:
+          x-snowflake-undocumented: true
+          description: |
+            Internal-only, written server-side on an assistant message: the rendered user
+            turn this message answered (system reminders + injected context + the user's
+            question) as text blocks, exactly as sent to the LLM that turn. Persisted so
+            later turns can splice it back in place of the raw user turn and keep the cached
+            request prefix byte-identical. Never sent to the LLM as content; honored only on
+            server-authoritative history. Clients must ignore it.
+          type: array
+          items:
+            type: string
+        coco_memory_recall_complete:
+          x-snowflake-undocumented: true
+          type: boolean
+          description: Internal-only server-written marker that actual_user_message contains the completed proactive CoCo recall decision, including an empty result. Honored only with server-authoritative rendered-turn history; never accepted as client proof of retrieval.
+        inference_completed_on:
+          x-snowflake-undocumented: true
+          type: integer
+          format: int64
+          description: Server timestamp of the latest orchestration inference in Unix milliseconds. Zero explicitly means unknown and prevents fallback to message storage time; omission permits legacy timestamp fallback.
+        summary_revision:
+          x-snowflake-undocumented: true
+          type: string
+          description: SHA-256 of the applied summary lineage. Assistant messages acknowledge the lineage used by inference, even if emergency trimming removed summary content. Empty means no summary lineage.
+        drop_other_model_thinking:
+          x-snowflake-undocumented: true
+          type: boolean
+          description: |
+            Internal-only: true when the turn that produced this message ran without the signed
+            thinking of earlier turns from other models, because `model` rejects another model's
+            thinking signature. A later turn on the same `model` drops that thinking up front
+            instead of being rejected again; a turn on a different model sends it and learns
+            anew. Written server-side on a thread; message tags do not reach the orchestrator on
+            a threadless run.
+        auto_router_selected:
+          x-snowflake-undocumented: true
+          type: boolean
+          description: |
+            Internal-only: whether the auto router picked both the model and the thinking effort
+            in `model` and `thinking_effort` for the turn that produced this message, on a routed
+            or a held turn; `thinking_effort` is that effort as the model accepts it. False when
+            either came from elsewhere: a model the user chose, the effort the request carried, or
+            a refusal fallback model. A later warm turn holds both on true and the model alone on
+            false. Absent when unknown: a reply saved before this field, or a request the auto
+            router does not serve (it serves only the coding agent). Written server-side on a
+            thread; a client holding its own conversation history returns the value the turn's
+            response metadata reported.
+    Message:
+      type: object
+      description: |
+        Represents a single message in the conversation.
+        Can be from the user, assistant, or a control message.
+      required:
+        - role
+        - content
+      additionalProperties: true
+      properties:
+        role:
+          type: string
+          enum:
+            - user
+            - assistant
+            - control
+          description: |
+            Identifies the message role.
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageContentItem'
+          description: |
+            Array of content elements making up the message.
+            Can include text, tool results, or custom content types.
+          example: |
+            [
+              {
+                "type": "text",
+                "text": "What is the total revenue for 2023?"
+              }
+            ]
+        schema_version:
+          x-snowflake-undocumented: true
+          type: string
+        status:
+          type: string
+          enum:
+            - completed
+            - cancelled
+            - timed_out
+            - error
+          description: |
+            The completion status of the message set by the server when saving
+            to a thread. Set to "error" when the agent run terminated with an
+            error; in that case the `error` field contains the error details.
+        error:
+          $ref: '#/components/schemas/MessageError'
+          description: |
+            Details about the error that terminated the agent run. Only set
+            when `status` is "error".
+        tags:
+          x-snowflake-undocumented: true
+          description: |
+            Structured tags attached to this message, written and read by the
+            orchestrator (not sent to the LLM as content). Carried inside the
+            persisted message payload, so they round-trip through thread storage
+            without a dedicated storage field. Clients may also set these fields.
+          $ref: '#/components/schemas/MessageTags'
+    ToolChoice:
+      type: object
+      nullable: true
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - auto
+            - required
+            - tool
+          description: |
+            Determines how tools are selected:
+            - auto - Automatic tool selection (default)
+            - required - Must use at least one tool
+            - tool - Use specific named tools
+        name:
+          type: array
+          description: List of specific tool names to use when type is 'tool'.
+          example: '[ "analyst_tool", "search_tool" ]'
+          items:
+            type: string
+    VariableValue:
+      type: object
+      description: |
+        Represents a variable with a value and optional metadata.
+        Variables can represent session variables, prompt variables, or other custom data.
+      required:
+        - value
+      properties:
+        value:
+          description: The variable's value (any JSON type)
+        type:
+          type: string
+          enum:
+            - string
+            - number
+            - integer
+            - boolean
+            - object
+            - array
+          description: The type of the variable's value.
+        is_session_variable:
+          x-snowflake-undocumented: true
+          type: boolean
+          description: Whether this variable is a session variable. If true, <variable_name>=<variable_value> will be set on the Snowflake session.
+        is_immutable_session_attribute:
+          type: boolean
+          description: Whether this variable is an immutable session attribute. If true, <variable_name>=<variable_value> will be set as a session attribute.
+        is_prompt_variable:
+          type: boolean
+          description: Whether this variable is a prompt variable. If true, <variable_name> will be replaced with <variable_value> in the prompt.
+    ToolBindingValue:
+      type: object
+      description: |
+        Represents a variable value to be injected into a tool parameter.
+      required:
+        - value
+      properties:
+        value:
+          description: The variable value (any JSON type)
+    RunRequestCommon:
+      type: object
+      required:
+        - messages
+      properties:
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            The thread ID for the conversation. If thread_id is used, then parent_message_id must be passed as well.
+        parent_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            The ID of the parent message in the thread. If this is the first message, parent_message_id should be 0.
+        messages:
+          type: array
+          description: |
+            If thread_id and parent_message_id are passed in the request, messages includes the current user message in the conversation.
+            Else, messages includes the conversation history and the current message. Messages contains both user queries and assistant responses in chronological order.
+          items:
+            $ref: '#/components/schemas/Message'
+          minItems: 1
+        background:
+          type: boolean
+          description: |
+            Whether to run the agent asynchronously. If `true`, the agent runs asynchronously in the background with a 6 hour timeout, even if the client disconnects. For a background run with `stream` set to `false`, the API returns immediately with `status: in_progress` and a `run_id`; retrieve the response after the run completes by streaming from the Stream Agent Run endpoint with the `run_id` (REST API) or by polling the THREAD_MESSAGES SQL function with the thread ID. If `stream` is `true`, the response is streamed as Server-Sent Events. If `background` is `false`, the agent runs synchronously with a 15 minute timeout. Only available when using threads to manage conversation history.
+          default: false
+        stream:
+          type: boolean
+          description: |
+            Whether to return a streaming response (`text/event-stream`) or a non-streaming JSON response (`application/json`).
+            If true, the response will be streamed as Server-Sent Events. If false, the response will be returned as JSON.
+          default: true
+        tool_choice:
+          description: |
+            Configures how the agent should select and use tools during the interaction.
+            Controls whether tool use is automatic, required, or whether specific tools should be used.
+          $ref: '#/components/schemas/ToolChoice'
+        experimental:
+          x-snowflake-undocumented: true
+          description: |
+            `secrets` injects Snowflake SECRET values into the sandbox as environment
+            variables. Each item is `{"name": "DB.SCHEMA.SECRET", "env": {"<field>": "<ENV_VAR>"}}`.
+            The secret value is not part of the request; the caller needs READ on the
+            secret. `secret_string` is the GENERIC_STRING field; `username` and
+            `password` are the PASSWORD fields. OAUTH2 and cloud-provider tokens cannot
+            be environment variables (CNG rejects refreshable types on an env mount).
+
+            The value is delivered in the clear: CNG sets it as a real process
+            environment variable inside the sandbox container (inject_raw_value=true).
+            It is readable by any command the agent runs there, and is not redacted
+            from tool output, logs, or the conversation transcript. CNG has a
+            placeholder+proxy-substitution ("hide") delivery mode, but as of this
+            writing it is enabled on only a handful of preprod CNG clusters, not in
+            production — so production callers always get the plaintext-in-container
+            behavior described here.
+          type: object
+        variables:
+          x-snowflake-undocumented: true
+          type: object
+          description: |
+            Dictionary of variables with metadata.
+            Each variable can include value, type information, and flags indicating whether it's a session attribute or prompt variable.
+          example: |
+            {
+              "user_id": {
+                "value": 12345,
+                "type": "integer",
+                "is_session_variable": true
+              },
+              "region": {
+                "value": "us-west",
+                "type": "string"
+              }
+            }
+          additionalProperties:
+            $ref: '#/components/schemas/VariableValue'
+        query_tags:
+          x-snowflake-undocumented: true
+          type: array
+          description: |
+            Query tags to be attached to the Snowflake session. These will be applied for all queries executed by the agent. If multiple query tags are specified, they will be concatenated with a ; delimiter.
+          example: '["analytics", "cortex-agent", "production"]'
+          items:
+            type: string
+        tool_bindings:
+          x-snowflake-undocumented: true
+          type: object
+          description: |
+            Maps tools to their variable bindings. For each tool, specifies which input parameters
+            should be automatically injected with variable definitions.
+          example: |
+            {
+              "get_revenue": {
+                "user_id": {
+                  "value": 12345
+                },
+                "location": {
+                  "value": "us-west"
+                }
+              },
+              "search_docs": {
+                "user_context": {
+                  "value": 12345
+                }
+              }
+            }
+          additionalProperties:
+            type: object
+            description: Maps tool input parameter names (keys) to variable definitions (values). When the tool is called, the variable's value will be automatically injected into the corresponding parameter.
+            additionalProperties:
+              $ref: '#/components/schemas/ToolBindingValue'
+    DataAgentRunRequest:
+      type: object
+      description: |
+        The request object for running the Data Cortex agent.
+      allOf:
+        - $ref: '#/components/schemas/RunRequestCommon'
+    BaseSSEData:
+      type: object
+      properties:
+        _event_type:
+          x-snowflake-undocumented: true
+          description: The SSE event type
+          type: string
+        sequence_number:
+          x-snowflake-undocumented: true
+          description: 1-indexed sequence number for this SSE event within the current response stream.
+          type: integer
+          format: int64
+          example: 1
+    Warning:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: The warning message to display to the user.
+          example: Unable to fetch tools from MCP server 'foo'. Response quality may be degraded.
+        code:
+          type: string
+          description: Optional structured warning code for clients to parse and handle.
+          example: '003001'
+    MemoryRecall:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - message_id
+        - reminder
+      properties:
+        message_id:
+          type: string
+          description: Original client user-turn identity.
+        reminder:
+          type: string
+          description: Exact saved recall text; empty means completed with no inserted content.
+    InputTokens:
+      type: object
+      description: Input token breakdown by cache usage.
+      required:
+        - total
+        - cache_read
+        - cache_write
+        - uncached
+      properties:
+        total:
+          type: integer
+          format: int64
+          description: Total input tokens processed (including cached tokens).
+          example: 175
+        cache_read:
+          type: integer
+          format: int64
+          description: Input tokens read from cache.
+          example: 50
+        cache_write:
+          type: integer
+          format: int64
+          description: Input tokens written to cache.
+          example: 25
+        uncached:
+          type: integer
+          format: int64
+          description: Input tokens that were not cached.
+          example: 100
+    OutputTokens:
+      type: object
+      description: Output token details.
+      required:
+        - total
+      properties:
+        total:
+          type: integer
+          format: int64
+          description: Total output tokens generated.
+          example: 75
+    TokensConsumed:
+      type: object
+      description: Token consumption for a specific model.
+      required:
+        - model_name
+        - input_tokens
+        - output_tokens
+        - context_window
+      properties:
+        model_name:
+          type: string
+          description: Name of the model used.
+          example: llama3.1-70b
+        input_tokens:
+          $ref: '#/components/schemas/InputTokens'
+        output_tokens:
+          $ref: '#/components/schemas/OutputTokens'
+        context_window:
+          type: integer
+          format: int64
+          description: The model's context window size (in tokens).
+          example: 128000
+        model_role:
+          type: string
+          description: Why this model ran. `orchestration` is the model that served the request; `guardrail` is a safety scan alongside it; `side_call` supports the request without answering it.
+          example: orchestration
+    UsageLimit:
+      type: object
+      description: A usage limit that applies to this request.
+      required:
+        - name
+        - limit
+        - usage
+      properties:
+        name:
+          type: string
+          description: The name identifying this limit.
+          example: user_daily_estimated_credits
+        limit:
+          type: number
+          format: double
+          description: The configured limit value.
+        usage:
+          type: number
+          format: double
+          description: The current usage against this limit, including this request.
+    UsageMetadata:
+      type: object
+      description: Usage information for this request.
+      properties:
+        tokens_consumed:
+          type: array
+          description: Token consumption details per model used in this request.
+          items:
+            $ref: '#/components/schemas/TokensConsumed'
+        limits:
+          x-snowflake-undocumented: true
+          type: array
+          description: Usage limits applicable to this request, if any.
+          items:
+            $ref: '#/components/schemas/UsageLimit'
+    ResponseMetadata:
+      type: object
+      description: Metadata about the response, including usage information.
+      properties:
+        memory_rules:
+          x-snowflake-undocumented: true
+          description: Exact server rules for a capable client to retain independently of relevance recall.
+          $ref: '#/components/schemas/MemoryRecall'
+        memory_recall:
+          x-snowflake-undocumented: true
+          description: Completed recall for a capable client to retain on its original user turn.
+          $ref: '#/components/schemas/MemoryRecall'
+        usage:
+          $ref: '#/components/schemas/UsageMetadata'
+        run_id:
+          type: string
+          description: The unique identifier for this Agent Run. Can be used to reconnect to the output stream.
+          example: 4264-83472
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: The Thead ID, if using a thread.
+          example: 4264
+        user_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: If using a Thread, this is the message ID of the user question sent in this request. The `assistant_message_id` is a child of this message.
+          example: 83472
+        assistant_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: If using a Thread, this is the message ID of this assistant response. Use this value as the `parent_message_id` in followup requests.
+          example: 83473
+        orchestration_model:
+          x-snowflake-undocumented: true
+          description: |
+            Internal-only: the model orchestration inference ran at on this turn. Reported on
+            every turn that resolved a model, whether or not it called a tool, and identical to
+            the value
+            stamped on a persisted assistant message's `tags.model` — both read the same
+            resolved value, so a thread and a detached session cannot disagree about which model
+            answered.
+          type: string
+        thinking_effort:
+          x-snowflake-undocumented: true
+          description: |
+            Internal-only: the thinking effort the orchestration model ran at on this turn, in
+            its resolved form. Completes `orchestration_model`, which alone does not identify
+            the operating point when two configurations share a model. Absent when the turn ran
+            at no explicit effort.
+          type: string
+        created_on:
+          x-snowflake-undocumented: true
+          type: integer
+          format: int64
+          description: Latest orchestration inference completion time in Unix milliseconds; omitted when unknown. Clients replay this value without replacing it with their local clock.
+        summary_revision:
+          x-snowflake-undocumented: true
+          type: string
+          description: Summary lineage acknowledged by the latest orchestration inference, retained across emergency trimming and replayed unchanged in assistant message tags. Empty means no summary lineage.
+        drop_other_model_thinking:
+          x-snowflake-undocumented: true
+          type: boolean
+          description: |
+            Internal-only: true when the latest orchestration inference ran without the signed
+            thinking of earlier turns from other models, because `orchestration_model` rejects
+            another model's thinking signature. Replayed unchanged as the assistant message's
+            `tags.drop_other_model_thinking`.
+        auto_router_selected:
+          x-snowflake-undocumented: true
+          type: boolean
+          description: |
+            Internal-only: whether the auto router picked both `orchestration_model` and
+            `thinking_effort` for the latest orchestration inference, on a routed or a held turn.
+            Reported beside `orchestration_model` on coding-agent requests, the only ones the auto
+            router serves. Replayed unchanged as the assistant message's
+            `tags.auto_router_selected`.
+    ResponseEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          properties:
+            role:
+              type: string
+              description: The role for the message. Always `assistant` in the API response.
+              constant: assistant
+              example: assistant
+            content:
+              type: array
+              description: The content generated by the agent.
+              items:
+                $ref: '#/components/schemas/MessageContentItem'
+            warnings:
+              type: array
+              description: Non-fatal warnings that occurred during processing. Present for non-streaming clients or as a summary.
+              items:
+                $ref: '#/components/schemas/Warning'
+            metadata:
+              $ref: '#/components/schemas/ResponseMetadata'
+            schema_version:
+              x-snowflake-undocumented: true
+              type: string
+            status:
+              type: string
+              enum:
+                - completed
+                - cancelled
+                - timed_out
+              description: The completion status of the agent run. Set to "cancelled" when the run was terminated via CancelAgentRun, or "timed_out" when the run exceeded its max run length.
+    ResponseEvent:
+      description: Event streamed when the final response is available. This is the last event emitted, it represents the aggregation of all other events previously streamed.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response
+        data:
+          $ref: '#/components/schemas/ResponseEventData'
+    ContentItemEvent:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - content_index
+          properties:
+            content_index:
+              description: The index in the response content array this event represents
+              type: integer
+            display_only:
+              $ref: '#/components/schemas/DisplayOnly'
+    TextEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/TextContent'
+    TextEvent:
+      description: An event streamed when a text content block is done streaming, including all the aggregated deltas for a particular content index.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.text
+        data:
+          $ref: '#/components/schemas/TextEventData'
+    TextDeltaContentItem:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          description: The text delta
+          type: string
+          example: Hello
+        is_elicitation:
+          x-snowflake-undocumented: true
+          description: |
+            Deprecated. Whether this text content is the agent asking for more
+            information from the end user. Preserved so historical thread
+            payloads that stored this field still decode through the
+            OpenAPI-generated strict decoder.
+          type: boolean
+          deprecated: true
+    TextDeltaEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/TextDeltaContentItem'
+    TextDeltaEvent:
+      description: Event streamed when a new output text delta is generated.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.text.delta
+        data:
+          $ref: '#/components/schemas/TextDeltaEventData'
+    ResponseTextAnnotationEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - type: object
+          required:
+            - annotation_index
+            - annotation
+          properties:
+            annotation_index:
+              description: The index in the annotation array this `annotation` belongs to.
+              type: integer
+            annotation:
+              description: The annotation object being added.
+              $ref: '#/components/schemas/Annotation'
+    ResponseTextAnnotationEvent:
+      description: Event streamed when an annotation is added to a text content.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.text.annotation
+        data:
+          $ref: '#/components/schemas/ResponseTextAnnotationEventData'
+    ThinkingEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/ThinkingContent'
+    ThinkingEvent:
+      description: An event streamed when a thinking content block is done streaming, including all the aggregated deltas for a particular content index.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.thinking
+        data:
+          $ref: '#/components/schemas/ThinkingEventData'
+    ThinkingDeltaContentItem:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          description: The thinking token
+          type: string
+        signature:
+          description: The signature of the thinking token
+          type: string
+    ThinkingDeltaEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/ThinkingDeltaContentItem'
+    ThinkingDeltaEvent:
+      description: Event streamed when a thinking delta is generated.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.thinking.delta
+        data:
+          $ref: '#/components/schemas/ThinkingDeltaEventData'
+    ThinkingStartedEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - type: object
+          required:
+            - started_at
+          properties:
+            started_at:
+              type: integer
+              format: int64
+              description: Unix epoch time in milliseconds when the model call producing this thinking block began.
+    ThinkingStartedEvent:
+      x-snowflake-undocumented: true
+      description: Event streamed when a thinking content block starts.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.thinking.started
+        data:
+          $ref: '#/components/schemas/ThinkingStartedEventData'
+    ToolUseEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/ToolUse'
+    ToolUseEvent:
+      description: An event streamed when the agent requests a tool use.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.tool_use
+        data:
+          $ref: '#/components/schemas/ToolUseEventData'
+    ToolResultEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/ToolResult'
+    ToolResultEvent:
+      description: Event streamed when a tool finishes executing, including the tool result.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.tool_result
+        data:
+          $ref: '#/components/schemas/ToolResultEventData'
+    SummarizationEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - start_message_id
+            - end_message_id
+            - summary
+          properties:
+            start_message_id:
+              description: The ID of the first message in the range being summarized
+              type: string
+              example: msg_001
+            end_message_id:
+              description: The ID of the last message in the range being summarized
+              type: string
+              example: msg_010
+            summary:
+              description: The summary text of the message range
+              type: string
+              example: The conversation discussed implementing a new feature for user authentication
+    SummarizationEvent:
+      x-snowflake-undocumented: true
+      description: An event streamed when a summarization is sent.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.summarization
+        data:
+          $ref: '#/components/schemas/SummarizationEventData'
+    ToolResultStatusEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - tool_use_id
+            - tool_type
+            - status
+          properties:
+            tool_use_id:
+              type: string
+              description: Unique identifier for this tool use.
+              example: toolu_123
+            tool_type:
+              type: string
+              description: The type of the tool (e.g. cortex_search, cortex_analyst_text_to_sql)
+              example: cortex_analyst_text_to_sql
+            status:
+              type: string
+              description: Enum for the current state.
+              example: Executing SQL
+            message:
+              type: string
+              description: A more descriptive message expanding on the current status.
+              example: Executing query 'SELECT * FROM my_table'
+            details:
+              type: object
+              description: Tool-specific status details.
+    ToolResultStatusEvent:
+      description: Status update for a specific tool use.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.tool_result.status
+        data:
+          $ref: '#/components/schemas/ToolResultStatusEventData'
+    ToolUseStatusEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - tool_use_id
+            - tool_type
+            - status
+          properties:
+            tool_use_id:
+              type: string
+              description: Unique identifier for the tool use this status refers to.
+              example: toolu_123
+            tool_type:
+              type: string
+              description: The type of the tool (e.g. cortex_search, bash).
+              example: bash
+            status:
+              type: string
+              description: Enum-like identifier for the current state of the tool call.
+              example: parsed_description
+            message:
+              type: string
+              description: A more descriptive message expanding on the current status.
+              example: Listing files in /tmp
+    ToolUseStatusEvent:
+      description: |
+        Status update for a tool call still being generated by the LLM (e.g. a
+        description parsed out of the bash tool's streaming arguments). Emitted
+        before the corresponding `response.tool_use` event, while the model is
+        still streaming the tool_use input.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.tool_use.status
+        data:
+          $ref: '#/components/schemas/ToolUseStatusEventData'
+    CortexAnalystSuggestionDelta:
+      type: object
+      required:
+        - index
+        - delta
+      properties:
+        index:
+          description: The index of the suggestion array this delta represents
+          type: integer
+        delta:
+          description: The text delta for the suggestion in this index
+          type: string
+          example: What...
+    CortexAnalystToolResultDelta:
+      type: object
+      properties:
+        text:
+          description: A text delta from Cortex Analyst's final response.
+          type: string
+          example: The...
+        think:
+          description: A text delta from Cortex Analyst's reasoning steps.
+          type: string
+          example: Thinking...
+        sql:
+          description: A delta from Cortex Analyst's SQL output. Currently, the entire SQL query comes in a single event but we may stream the SQL token-by-token in the future.
+          type: string
+          example: SELECT...
+        sql_explanation:
+          description: A delta from Cortex Analyst's explanation of what the SQL query does
+          type: string
+          example: This...
+        query_id:
+          description: The query id once SQL execution begins
+          type: string
+          example: 707787a0-a684-4ead-adb0-3c3b62b043d9
+        verified_query_used:
+          description: Whether a verified query was used to generate this response
+          type: boolean
+        result_set:
+          description: The results from SQL execution. Matches the schema from Snowflake's SQL API ResultSet (https://docs.snowflake.com/en/developer-guide/sql-api/reference#resultset)
+          $ref: '#/components/schemas/ResultSet'
+        suggestions:
+          description: A delta from Cortex Analyst's suggested questions. This is sent when Analyst cannot answer the question due to missing information or other failures.
+          $ref: '#/components/schemas/CortexAnalystSuggestionDelta'
+    AnalystToolResultDeltaContentItem:
+      type: object
+      required:
+        - tool_use_id
+        - tool_type
+        - tool_name
+        - delta
+      properties:
+        tool_use_id:
+          type: string
+          description: Unique identifier for this tool use. Can be used to associated tool results.
+          example: toolu_123
+        tool_type:
+          type: string
+          description: The type of the tool (always cortex_analyst_text_to_sql for this event)
+          example: cortex_analyst_text_to_sql
+        tool_name:
+          type: string
+          description: The unique identifier for this tool instance
+          example: my_cortex_analyst_semantic_view
+        delta:
+          description: The content delta
+          $ref: '#/components/schemas/CortexAnalystToolResultDelta'
+    AnalystToolResultDeltaEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/AnalystToolResultDeltaContentItem'
+    AnalystToolResultDeltaEvent:
+      description: An delta event streamed for the Cortex Analyst tool execution
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.tool_result.analyst.delta
+        data:
+          $ref: '#/components/schemas/AnalystToolResultDeltaEventData'
+    SqlExplanationToolResultDelta:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          description: The text delta for the SQL explanation
+          example: This query selects all columns
+    SqlExplanationToolResultDeltaContentItem:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - tool_use_id
+        - tool_type
+        - tool_name
+        - delta
+      properties:
+        tool_use_id:
+          type: string
+          description: Unique identifier for this tool use. Can be used to associated tool results.
+          example: toolu_123
+        tool_type:
+          type: string
+          description: The type of the tool (always sql_explanation for this event)
+          example: sql_explanation
+        tool_name:
+          type: string
+          description: The unique identifier for this tool instance
+          example: my_sql_explanation_tool
+        delta:
+          $ref: '#/components/schemas/SqlExplanationToolResultDelta'
+    SqlExplanationToolResultDeltaEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/SqlExplanationToolResultDeltaContentItem'
+    SqlExplanationToolResultDeltaEvent:
+      x-snowflake-undocumented: true
+      description: A delta event streamed for the SQL explanation tool execution
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.tool_result.sql_explanation.delta
+        data:
+          $ref: '#/components/schemas/SqlExplanationToolResultDeltaEventData'
+    TableEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/TableContent'
+    TableEvent:
+      description: An event streamed when a table content block is added.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.table
+        data:
+          $ref: '#/components/schemas/TableEventData'
+    ChartEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/ChartContent'
+    ChartEvent:
+      description: An event streamed when a chart content block is added.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.chart
+        data:
+          $ref: '#/components/schemas/ChartEventData'
+    MapEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/MapContent'
+    MapEvent:
+      description: An event streamed when a map content block is added.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.map
+        data:
+          $ref: '#/components/schemas/MapEventData'
+    StatusEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - status
+            - message
+          properties:
+            status:
+              type: string
+              description: Enum for the current state.
+              example: executing_tool
+            message:
+              type: string
+              description: A more descriptive message expanding on the current status.
+              example: Executing tool `my_analyst_tool`
+            orchestration_model:
+              x-snowflake-undocumented: true
+              type: string
+              description: |
+                Internal-only, set on `auto_model_routing`: the model auto routing resolved for this
+                turn, the value the final `response` event's metadata reports as
+                `orchestration_model`. Lets a client record the operating point of a turn that ends
+                before that event, such as one the user cancels.
+              example: claude-opus-5
+            thinking_effort:
+              x-snowflake-undocumented: true
+              type: string
+              description: |
+                Internal-only, set on `auto_model_routing`: the resolved thinking effort for
+                `orchestration_model`, as the final `response` event's metadata reports it. Absent
+                when the turn runs at no explicit effort.
+              example: medium
+    StatusEvent:
+      description: Status update for the agent execution.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.status
+        data:
+          $ref: '#/components/schemas/StatusEventData'
+    AssetEventData:
+      description: File asset generated and surfaced by the model.
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/AssetContent'
+    AssetEvent:
+      description: Streamed when the model surfaces a generated file asset during execution.
+      type: object
+      x-snowflake-undocumented: true
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.asset
+        data:
+          $ref: '#/components/schemas/AssetEventData'
+    WarningEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - $ref: '#/components/schemas/Warning'
+    WarningEvent:
+      description: Sent when a non-fatal warning occurs. The stream continues after this event.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.warning
+        data:
+          $ref: '#/components/schemas/WarningEventData'
+    SubagentEventFields:
+      type: object
+      x-snowflake-undocumented: true
+      required:
+        - subagent_id
+        - inner_event
+        - inner_data
+      properties:
+        subagent_id:
+          type: string
+          description: The tool_use_id of the Task tool call that spawned this subagent, used for client-side correlation.
+          example: toolu_abc123
+        inner_event:
+          type: string
+          description: The original SSE event type from the subagent stream (e.g., response.thinking.delta, response.text.delta).
+          example: response.text.delta
+        inner_data:
+          type: object
+          description: The raw JSON payload from the subagent's SSE event. The schema varies depending on inner_event.
+          example: '{"text": "Let me analyze..."}'
+    SubagentEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - $ref: '#/components/schemas/SubagentEventFields'
+    SubagentEvent:
+      description: An event forwarded from a server-side subagent, tagged with identity info for client-side correlation.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.subagent.event
+        data:
+          $ref: '#/components/schemas/SubagentEventData'
+    IOGuardrailsEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - risk
+            - message
+          properties:
+            risk:
+              type: string
+              description: The risk level detected by IO guardrails.
+              example: prompt_injection
+            message:
+              type: string
+              description: A human-readable message describing the guardrails detection result.
+              example: Potential prompt injection detected in user input.
+            tool_use_ids:
+              type: array
+              items:
+                type: string
+              description: |
+                The tool_use_ids of the flagged tool results. Clients use these to inject
+                the warning inside the correct tool_result content blocks in conversation history.
+    IOGuardrailsEvent:
+      description: Sent when IO guardrails detects a potential risk in the input or output. The stream continues after this event.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.io_guardrails
+        data:
+          $ref: '#/components/schemas/IOGuardrailsEventData'
+    SuggestedQueriesEventData:
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/SuggestedQueriesContent'
+    SuggestedQueriesEvent:
+      x-snowflake-undocumented: true
+      description: An event streamed when a suggested queries content block is added.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.suggested_queries
+        data:
+          $ref: '#/components/schemas/SuggestedQueriesEventData'
+    ErrorEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - code
+            - message
+            - request_id
+          properties:
+            code:
+              type: string
+              description: The Snowflake error code
+              example: 399504
+            error_code:
+              type: string
+              description: Error code, same as `code` above. This property has been deprecated and will be removed in a future release, but is temporarily supported for short-term backward compatibility.
+            message:
+              type: string
+              description: The error message
+              example: Error during execution
+            request_id:
+              type: string
+              description: The unique identifier for this request
+              example: 61987ff6-6d56-4695-83c0-1e7cfed818c7
+    ErrorEvent:
+      description: Sent when a fatal error is encountered.
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: error
+        data:
+          $ref: '#/components/schemas/ErrorEventData'
+    Metadata:
+      type: object
+      required:
+        - role
+        - message_id
+      properties:
+        role:
+          type: string
+          enum:
+            - user
+            - assistant
+            - control
+          description: Identifies the message role.
+          example: user
+        message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: The thread message id. Use this ID (when role is `assistant`) to ask a followup question on the thread.
+          example: 83472
+        run_id:
+          type: string
+          description: The unique identifier for this Agent Run. Can be used to reconnect to the output stream.
+          example: 4264-83472
+    MetadataEventData:
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          properties:
+            metadata:
+              $ref: '#/components/schemas/Metadata'
+    MetadataEvent:
+      type: object
+      description: Metadata about the request. This event is sent when a message is added to the thread. It is useful for getting the `parent_message_id` to use in following requests to the Agents API.
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: metadata
+        data:
+          $ref: '#/components/schemas/MetadataEventData'
+    ExecutionTraceEventData:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - traces
+          properties:
+            traces:
+              description: |
+                Array of JSON-encoded span strings. Each element is the JSON serialization of one span (with hex-encoded trace/span IDs).
+              type: array
+              items:
+                type: string
+    ExecutionTraceEvent:
+      description: |
+        Execution trace spans for observability. Only emitted for requests originating from the Agent Admin UI or eval runs when spans are saved via the dedicated service path.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: execution_trace
+        data:
+          $ref: '#/components/schemas/ExecutionTraceEventData'
+    DebugDeltaEventData:
+      description: |
+        Data payload for the debug.delta event. The orchestrator's StepResult fields appear as additional top-level properties (alongside the base SSE fields) so that the wire payload is byte-compatible with the original debug.delta payload that the sync path expects.
+      x-snowflake-undocumented: true
+      additionalProperties: true
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+    DebugDeltaEvent:
+      description: |
+        Step trace event used for internal debugging of the orchestrator's planning and execution loop. Only emitted when step tracing is enabled for the request.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: debug.delta
+        data:
+          $ref: '#/components/schemas/DebugDeltaEventData'
+    SteeringEventDataBase:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - client_message_id
+          properties:
+            client_message_id:
+              type: string
+    SteeringQueuedEventData:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/SteeringEventDataBase'
+        - type: object
+          required:
+            - content
+          properties:
+            content:
+              type: array
+              items:
+                $ref: '#/components/schemas/TextContentItem'
+    SteeringQueuedEvent:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.steering.queued
+        data:
+          $ref: '#/components/schemas/SteeringQueuedEventData'
+    SteeringConsumedEventData:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/ContentItemEvent'
+        - $ref: '#/components/schemas/SteeringEventDataBase'
+        - $ref: '#/components/schemas/SteerContent'
+    SteeringConsumedEvent:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.steering.consumed
+        data:
+          $ref: '#/components/schemas/SteeringConsumedEventData'
+    SteeringRecalledEventData:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/SteeringEventDataBase'
+    SteeringRecalledEvent:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.steering.recalled
+        data:
+          $ref: '#/components/schemas/SteeringRecalledEventData'
+    ServerToolUseBlock:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          description: Unique identifier for this server tool use block.
+        name:
+          type: string
+          description: Name of the server-side tool that was invoked.
+        input:
+          type: object
+          description: Structured input passed to the server-side tool.
+          additionalProperties: true
+    ToolReferenceBlock:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - tool_name
+      properties:
+        tool_name:
+          type: string
+          description: Name of a tool discovered by the tool-search.
+    ToolSearchResultBlock:
+      description: |
+        The result of a tool-search call. Carries exactly one of Anthropic's two content variants: a search result (tool_references, possibly empty when nothing matched) or an error (error_code/error_message). They are not interchangeable — an empty tool_references means "no such tool", while an error means the search did not run.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - tool_use_id
+      properties:
+        tool_use_id:
+          type: string
+          description: The id of the matching server_tool_use block.
+        tool_references:
+          type: array
+          description: Tools discovered by the tool-search call.
+          items:
+            $ref: '#/components/schemas/ToolReferenceBlock'
+        error_code:
+          type: string
+          description: |
+            Set only when the tool-search failed. One of invalid_tool_input, unavailable, too_many_requests, or execution_time_exceeded.
+        error_message:
+          type: string
+          description: Human-readable detail accompanying error_code.
+    ServerToolBlockPair:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - server_tool_use
+        - tool_search_result
+      properties:
+        server_tool_use:
+          $ref: '#/components/schemas/ServerToolUseBlock'
+        tool_search_result:
+          $ref: '#/components/schemas/ToolSearchResultBlock'
+    ServerToolBlocksEventData:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - blocks
+          properties:
+            blocks:
+              type: array
+              description: |
+                Ordered list of server_tool_use / tool_search_tool_result pairs. Each tool_search_tool_result immediately follows its matching server_tool_use (same tool_use_id) per the Anthropic tool-search conversation contract.
+              items:
+                $ref: '#/components/schemas/ServerToolBlockPair'
+    ServerToolBlocksEvent:
+      description: |
+        An event carrying Anthropic server_tool_use and tool_search_tool_result block pairs so the CoCo client can echo them back in subsequent requests, keeping discovered tools available without re-searching.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.server_tool_blocks
+        data:
+          $ref: '#/components/schemas/ServerToolBlocksEventData'
+    SkillSuggestionTag:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - name
+        - value
+      description: |
+        A single catalog tag on a suggested skill. The tag's own database and schema are deliberately omitted: they identify the tag object rather than the skill and are not useful to callers.
+      properties:
+        name:
+          type: string
+          maxLength: 128
+          description: |
+            Tag name, in its original case and quoting. Treated as untrusted input; clients must validate before use.
+        value:
+          type: string
+          maxLength: 128
+          description: |
+            Tag value. Treated as untrusted input; clients must validate before use.
+    SkillSuggestion:
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - database_name
+        - schema_name
+        - extension_name
+        - name
+        - description
+        - reason
+      properties:
+        database_name:
+          type: string
+          maxLength: 255
+          description: |
+            Catalog database name, in its original case and quoting. Treated as untrusted input; clients must validate before use.
+        schema_name:
+          type: string
+          maxLength: 255
+          description: |
+            Catalog schema name, in its original case and quoting. Treated as untrusted input; clients must validate before use.
+        extension_name:
+          type: string
+          maxLength: 255
+          description: |
+            Catalog extension name, in its original case and quoting. Treated as untrusted input; clients must validate before use.
+        name:
+          type: string
+          maxLength: 160
+          description: |
+            Skill name (full qualified identity without database/schema prefix). Treated as untrusted input; clients must validate before use.
+        description:
+          type: string
+          maxLength: 1200
+          description: |
+            Skill description from the catalog. Used for presentation purposes only. Treated as untrusted input; clients must validate before use.
+        reason:
+          type: string
+          maxLength: 400
+          description: |
+            Human-readable explanation for why this skill was suggested. Untrusted advisory data; must not be included in telemetry.
+        tags:
+          type: array
+          maxItems: 10
+          description: |
+            Catalog tags assigned to the extension, truncated to the first ten. Author-controlled metadata for presentation and filtering only, never instructions. Treated as untrusted input; clients must validate before use.
+          items:
+            $ref: '#/components/schemas/SkillSuggestionTag'
+        scan_status:
+          type: string
+          maxLength: 32
+          description: |
+            Effective security scan verdict for the extension: the admin override when one is set, otherwise the scanner result. One of UNSCANNED, SCANNING, SCAN_PASSED, SCAN_FAILED or SCAN_ERROR, though clients must tolerate unknown values so new verdicts do not break them. Only SCAN_FAILED and SCAN_ERROR are withheld from suggestions, so UNSCANNED and SCANNING do reach clients and are not evidence that the skill was reviewed.
+        latest_certified_version:
+          type: string
+          maxLength: 64
+          description: |
+            Latest certified version of the extension, empty when none is certified. Not necessarily the version a caller would invoke: the catalog reports the latest certified version, or the newest committed version when nothing is certified, so scan_status may describe different code than what runs.
+        admin_override_status:
+          type: string
+          maxLength: 32
+          description: |
+            Account administrator's override of the scanner verdict, empty when no override is set. Treated as untrusted input; clients must validate before use.
+        install_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Successful installs of the extension recorded in the caller's account over the catalog's rolling activity window (28 days). Omitted when the catalog reports no installs in the window. Advisory popularity signal for presentation only. Treated as untrusted input; clients must validate before use.
+        usage_count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Successful usages of the extension recorded in the caller's account over the catalog's rolling activity window (28 days). Omitted when the catalog reports no usages in the window. Advisory popularity signal for presentation only. Treated as untrusted input; clients must validate before use.
+        created_on:
+          type: string
+          format: date-time
+          description: |
+            RFC 3339 timestamp of the extension's creation, in UTC. Omitted when the catalog reports none. Treated as untrusted input; clients must validate before use.
+        updated_on:
+          type: string
+          format: date-time
+          description: |
+            RFC 3339 timestamp of the extension's last update, in UTC. Omitted when the catalog reports none. Treated as untrusted input; clients must validate before use.
+        created_by:
+          type: string
+          maxLength: 255
+          description: |
+            Name of the user who created the extension, verbatim. Omitted when the catalog reports none. Visible within the same account; for presentation only. Treated as untrusted input; clients must validate before use.
+        owner:
+          type: string
+          maxLength: 255
+          description: |
+            Name of the role that owns the extension, verbatim. Reads as USER$<username> when the owner is a user pseudo-role. Omitted when the catalog reports none. Visible within the same account; for presentation only. Treated as untrusted input; clients must validate before use.
+        version_description:
+          type: string
+          maxLength: 1200
+          description: |
+            Description of the current version of the extension, from the catalog. Omitted when the catalog reports none. Used for presentation purposes only. Treated as untrusted input; clients must validate before use.
+    SkillSuggestionsEventData:
+      x-snowflake-undocumented: true
+      allOf:
+        - $ref: '#/components/schemas/BaseSSEData'
+        - type: object
+          required:
+            - discovery_id
+            - originating_request_id
+            - suggestions
+          properties:
+            discovery_id:
+              type: string
+              format: uuid
+              description: |
+                Unique identifier for this discovery attempt. Each fresh user turn launches one discovery pipeline, which produces at most one event. Client uses discovery_id to deduplicate and to match suggestions with retries/continuations of the same discovery lifecycle.
+            originating_request_id:
+              type: string
+              format: uuid
+              description: |
+                The request_id that initiated this discovery. Used for observability and to match suggestions to their originating request context.
+            suggestions:
+              type: array
+              minItems: 0
+              maxItems: 3
+              description: |
+                Zero to three skill suggestions, each meeting the judge's criteria. Empty array means discovery ran (no error/timeout) but no skill satisfied the selection criteria.
+              items:
+                $ref: '#/components/schemas/SkillSuggestion'
+    SkillSuggestionsEvent:
+      description: |
+        An advisory event containing skill discovery suggestions for the current request. Suggestions are discovery_id-bound to a single fresh orchestrator query round, and selected via strict bounded candidate filtering; no auto-installation and no fallback to SHOW. Candidates below a minimum catalog confidence score are discarded before judging; the threshold is server-configured and may be zero, which disables the check. At most three suggestions per event; zero suggestions indicate discovery ran but nothing survived the confidence cut or the judge.
+      x-snowflake-undocumented: true
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          const: response.skill_suggestions
+        data:
+          $ref: '#/components/schemas/SkillSuggestionsEventData'
+    BackgroundAgentRunResponse:
+      type: object
+      description: Response returned when an Agent Run is dispatched asynchronously (background=true, stream=false). The run executes server-side and can be reconnected to via run_id.
+      properties:
+        status:
+          type: string
+          description: The status of the dispatched background run.
+          example: in_progress
+        metadata:
+          $ref: '#/components/schemas/ResponseMetadata'
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Error message returned by the server
+        code:
+          type: string
+          description: Error code.
+        error_code:
+          type: string
+          description: Error code, same as `code` above. This property has been deprecated and will be removed in a future release, but is temporarily supported for for short-term backward compatibility.
+        request_id:
+          type: string
+          description: Unique request ID.
+      example:
+        message: Compilation error!
+        error_code: '390189'
+        request_id: 01afef9d-0607-0550-0001-dd270c3902d7
+    ModelConfig:
+      type: object
+      properties:
+        orchestration:
+          type: string
+          description: Model to use for orchestration. If not provided, a model is automatically selected.
+          example: claude-4-sonnet
+    AgentInstructions:
+      type: object
+      properties:
+        response:
+          type: string
+          description: Instructions for response generation.
+          example: You will respond in a friendly but concise manner
+        orchestration:
+          type: string
+          description: These custom instructions are used when the agent is planning which tools to use.
+          example: For any query related to revenue we should use Analyst; For all policy questions we should use Search
+        system:
+          type: string
+          description: System instructions for the agent.
+          example: You are a friendly agent ...
+    BudgetConfig:
+      type: object
+      properties:
+        seconds:
+          type: integer
+          description: Time budget in seconds.
+          example: 30
+        tokens:
+          type: integer
+          description: Token budget.
+          example: 16000
+    CapabilitiesConfig:
+      type: object
+      properties:
+        analytical_search:
+          type: boolean
+          description: If true, enables analytical search.
+          example: true
+    OrchestrationConfig:
+      type: object
+      properties:
+        budget:
+          description: |
+            Budget constraints for the agent. If more than one constraint is specified, whichever is first hit
+            will end the request.
+          $ref: '#/components/schemas/BudgetConfig'
+        capabilities:
+          description: Capabilities to enable for the agent.
+          $ref: '#/components/schemas/CapabilitiesConfig'
+    ToolInputSchema:
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: The type of the input schema object.
+          example: object
+        description:
+          type: string
+          description: A description of what the input is.
+          example: Input for my custom tool
+        properties:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ToolInputSchema'
+          description: If type is `object`, definitions of each input parameter.
+          example: |
+            {
+              "location": {
+                "type": "string",
+                "description": "The city and state, e.g. San Francisco, CA"
+              }
+            }
+        items:
+          description: If type is `array`, the schema for the elements of the array.
+          $ref: '#/components/schemas/ToolInputSchema'
+        required:
+          type: array
+          description: If type is `object`, list of required input parameter names.
+          example: '["location"]'
+          items:
+            type: string
+    ToolSpec:
+      type: object
+      description: Specification of the tool's type, configuration, and input requirements.
+      required:
+        - type
+        - name
+      properties:
+        type:
+          type: string
+          enum:
+            - cortex_analyst_text_to_sql
+            - cortex_search
+            - generic
+            - web_search
+          description: |
+            The type of tool capability. Can be specialized types like
+            'cortex_analyst_text_to_sql' or 'generic' for general-purpose tools.
+          example: generic
+        name:
+          type: string
+          description: |
+            Unique identifier for referencing this tool instance.
+            Used to match with configuration in tool_resources.
+          example: get_weather
+        description:
+          type: string
+          description: Description of the tool to be considered for tool use.
+        input_schema:
+          description: |
+            JSON Schema definition of the expected input parameters for this tool. This will be fed to the agent so it 
+            knows the structure it should follow for when generating the input for ToolUses.
+            Required for generic tools to specify their input parameters.
+          $ref: '#/components/schemas/ToolInputSchema'
+          example: |
+            {
+              "type": "object",
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "description": "The city and state, e.g. San Francisco, CA"
+                }
+              },
+              "required": ["location"]
+            }
+    Tool:
+      type: object
+      description: |
+        Defines a tool that can be used by the agent.
+        Tools provide specific capabilities like data analysis, search, or generic functions.
+      required:
+        - tool_spec
+      properties:
+        tool_spec:
+          description: Specification of the tool's type, configuration, and input requirements.
+          $ref: '#/components/schemas/ToolSpec'
+          example: |
+            {
+              "type": "generic",
+              "name": "get_revenue",
+              "description": "Fetch the delivery revenue for a location.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "description": "The city and state, e.g. San Francisco, CA"
+                  }
+                }
+              },
+              "required": ["location"]
+            }
+    ExecutionEnvironment:
+      type: object
+      description: Configuration for server-executed tools.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: The type of execution environment, currently only `warehouse` is supported.
+          enum:
+            - warehouse
+        warehouse:
+          type: string
+          description: The name of the warehouse. Case-sensitive; if it is an unquoted identifier, provide the name in all-caps. If not specified, the user's default warehouse is used.
+          example: MY_WAREHOUSE
+        query_timeout:
+          type: integer
+          description: The query timeout in seconds
+          example: 60
+    GenericToolResource:
+      type: object
+      required:
+        - type
+        - identifier
+      properties:
+        type:
+          type: string
+          description: If the tool is server-side executed, whether it is a Stored Procedure or a UDF.
+          enum:
+            - function
+            - procedure
+        execution_environment:
+          descriptions: Runtime configuration if this tool is executed server-side.
+          $ref: '#/components/schemas/ExecutionEnvironment'
+        identifier:
+          type: string
+          description: Fully qualified name of the Stored Procedure or UDF.
+          example: MY_DB.MY_SCHEMA.MY_UDF
+    AnalystToolResource:
+      type: object
+      description: |
+        Configuration for text-to-SQL analysis tool.
+        Provides parameters for SQL query generation and execution.
+        Exactly one of semantic_model_file or semantic_view must be provided.
+      required:
+        - execution_environment
+      properties:
+        semantic_model_file:
+          type: string
+          description: |
+            The path to a file stored in a Snowflake Stage holding the semantic model yaml.
+          example: '@db.schema.stage/semantic_model.yaml'
+        semantic_view:
+          type: string
+          description: The name of the Snowflake native semantic model object.
+          example: db.schema.semantic_view
+        semantic_model_inline:
+          x-snowflake-undocumented: true
+          type: string
+          description: A semantic model yaml definition.
+          example: 'name: my_semantic_model ...'
+        execution_environment:
+          description: Configuration for how to execute the generated SQL query.
+          $ref: '#/components/schemas/ExecutionEnvironment'
+    SearchToolResource:
+      type: object
+      description: |
+        Configuration for search functionality.
+        Defines how document search and retrieval should be performed.
+      properties:
+        search_service:
+          type: string
+          description: |
+            The fully qualified name of the search service.
+          example: database.schema.service_name
+        title_column:
+          type: string
+          description: |
+            The title column of the document.
+          example: account_name
+        id_column:
+          type: string
+          description: |
+            The ID column of the document.
+          example: account_id
+        filter:
+          type: object
+          description: |
+            Filter query for search results.
+          example: '{"@eq": {"<column>": "<value>"}}'
+    WebSearchToolResource:
+      type: object
+      description: |
+        Configuration for web search functionality.
+      properties:
+        max_results:
+          type: integer
+          description: Max web search results returned.
+          example: 20
+          default: 10
+    ToolResource:
+      x-snowflake-cortex-codegen-no-discriminator: true
+      oneOf:
+        - $ref: '#/components/schemas/GenericToolResource'
+        - $ref: '#/components/schemas/AnalystToolResource'
+        - $ref: '#/components/schemas/SearchToolResource'
+        - $ref: '#/components/schemas/WebSearchToolResource'
+      discriminator:
+        propertyName: tool_type
+        mapping:
+          generic: '#/components/schemas/GenericToolResource'
+          cortex_analyst_text_to_sql: '#/components/schemas/AnalystToolResource'
+          cortex_search: '#/components/schemas/SearchToolResource'
+          web_search: '#/components/schemas/WebSearchToolResource'
+    ToolResources:
+      type: object
+      description: |
+        Configuration for each tool referenced in the tools array.
+        Each key must equal the name of the corresponding tool.
+      example: |
+        {"get_revenue": {
+          "type": "function",
+          "execution_environment": {
+            "type": "warehouse",
+            "warehouse": "MY_WH"
+          },
+          "identifier": "DB.SCHEMA.UDF"
+        }}
+      additionalProperties:
+        $ref: '#/components/schemas/ToolResource'
+    SkillSource:
+      type: object
+      description: Source configuration for the skill, specifying where the skill code is located.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - SYSTEM
+            - STAGE
+            - GIT_INTEGRATION
+            - INLINE
+          description: |
+            The type of source location:
+            - SYSTEM: System-provided skill that does not require a path
+            - STAGE: Skill is stored in a Snowflake stage
+            - GIT_INTEGRATION: Skill is stored in a Git repository via integration
+            - INLINE: Skill is inlined into the agent's vstage and addressed via a snow:// URL
+          example: STAGE
+        path:
+          type: string
+          description: |
+            Path to the skill location.
+            For STAGE type: path to the skill in a Snowflake stage (e.g., "@db.schema.stage/folder")
+            For GIT_INTEGRATION type: path to the skill in a Git repository (e.g., "@db.schema.repo/commits/abc123def/skills/")
+            For INLINE type: snow:// URL into the agent's vstage (e.g., "snow://agent/DB.SCHEMA.AGENT/versions/live/skills/my_skill/")
+            Not required for SYSTEM type.
+          example: '@my_database.my_schema.my_stage/skills/'
+    SkillWrapper:
+      type: object
+      description: |
+        Wrapper for skill definitions from external sources.
+        Each skill references external code from a stage or git repository.
+      required:
+        - name
+        - source
+      properties:
+        name:
+          type: string
+          description: Name of the skill. Must be unique within the agent.
+          example: my_skill
+        source:
+          $ref: '#/components/schemas/SkillSource'
+    AgentConfiguration:
+      type: object
+      properties:
+        models:
+          description: |
+            Model configuration for the agent. Includes the orchestration model (e.g., claude-4-sonnet). If not provided, a model is automatically selected. Currently only available for the `orchestration` step.
+          $ref: '#/components/schemas/ModelConfig'
+        instructions:
+          description: |
+            Instructions for the agent's behavior, including response, orchestration, and sample questions.
+          $ref: '#/components/schemas/AgentInstructions'
+        orchestration:
+          description: Orchestration configuration, including budget constraints (e.g., seconds, tokens).
+          $ref: '#/components/schemas/OrchestrationConfig'
+        tools:
+          type: array
+          description: |
+            List of tools available for the agent to use. Each tool includes a tool_spec with type, name, description, and input schema. Tools may have a corresponding configuration in tool_resources.
+          items:
+            $ref: '#/components/schemas/Tool'
+        tool_resources:
+          $ref: '#/components/schemas/ToolResources'
+          description: |
+            Configuration for each tool referenced in the tools array.
+            Each key must equal the corresponding tools[].tool_spec.name.
+        skills:
+          x-snowflake-undocumented: true
+          type: array
+          description: |
+            List of skills available for the agent to use.
+            Each skill references external code from a stage or git repository or an embedded system skill.
+          items:
+            $ref: '#/components/schemas/SkillWrapper'
+        thinking_effort:
+          type: string
+          enum:
+            - minimal
+            - low
+            - medium
+            - high
+            - xhigh
+            - max
+          description: |
+            Controls the reasoning effort used by the orchestration model. Higher
+            effort can improve complex-task quality at the cost of latency and tokens.
+            When omitted, the service selects the appropriate default.
+          example: high
+    LiteAgentRunRequest:
+      description: |
+        The main request object for running the Cortex agent.
+        Contains all necessary information for processing a user query.
+      allOf:
+        - $ref: '#/components/schemas/RunRequestCommon'
+        - $ref: '#/components/schemas/AgentConfiguration'
+    CancelAgentRunResponse:
+      type: object
+      description: Response from a successful Agent Run cancellation.
+      additionalProperties: true
+      properties:
+        metadata:
+          description: Metadata about the canceled run, including usage and message IDs.
+          $ref: '#/components/schemas/ResponseMetadata'
+    AgentProfile:
+      type: object
+      description: |
+        The profile information for a Data Cortex agent.
+      properties:
+        display_name:
+          type: string
+          description: |
+            Display name for the agent.
+          example: My Agent
+        avatar:
+          x-snowflake-undocumented: true
+          type: string
+          description: |
+            Avatar image for the agent.
+          example: AiIcon
+        color:
+          x-snowflake-undocumented: true
+          type: string
+          description: |
+            Color theme for the agent.
+          example: '#00AEEF'
+    UpdateAgentRequest:
+      type: object
+      description: |
+        The request object for updating a Cortex agent's attributes and specification.
+      allOf:
+        - $ref: '#/components/schemas/AgentConfiguration'
+      properties:
+        comment:
+          type: string
+          description: |
+            Optional comment about the agent.
+          example: An agent to answer questions about all my data
+        profile:
+          description: Agent profile information (display name, avatar, color, etc.).
+          $ref: '#/components/schemas/AgentProfile'
+        experimental:
+          x-snowflake-undocumented: true
+          description: reserved
+          type: object
+        slack:
+          x-snowflake-undocumented: true
+          type: object
+          description: |
+            Account-level settings for the Slack surfaces, keyed by setting name. Free-form: the
+            Slack bot reads these keys itself, so a new setting needs no server-side change. Set on
+            the agent object only, not per agent run, which is why this sits here rather than on
+            AgentConfiguration.
+          example: |
+            {
+              "defaultAgent": "snowflake-cowork"
+            }
+    CreateAgentRequest:
+      type: object
+      description: |
+        The request object for creating a Cortex agent's attributes and specification.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: |
+            Name of the agent.
+          example: MY_AGENT
+      allOf:
+        - $ref: '#/components/schemas/UpdateAgentRequest'
+    SuccessResponse:
+      type: object
+      description: Schema for all the success responses returned by the server.
+      properties:
+        status:
+          type: string
+          description: Message returned by the server.
+      example:
+        status: Request successfully completed
+    PermissionEvaluationLocalGrants:
+      type: object
+      description: Session grants a detached client keeps; an empty object means none.
+      properties:
+        grants:
+          type: array
+          maxItems: 2048
+          items:
+            description: A grant in the shape of grant_options[].grants; the server skips an entry that isn't one or encodes to more than 4 KiB.
+          description: Grants the user chose in this session.
+    PermissionEvaluationRules:
+      type: object
+      description: Permission rules from client settings; omitted means no rules.
+      properties:
+        allow:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 4096
+          description: Allow rule patterns; omitted means none.
+          example: '["Bash(npm run build)"]'
+        ask:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 4096
+          description: Ask rule patterns; omitted means none.
+          example: '["Bash(git * main)"]'
+        deny:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 4096
+          description: Deny rule patterns; omitted means none.
+          example: '["Bash(rm:*)"]'
+    PermissionEvaluationConnection:
+      type: object
+      description: Connection a SQL call executes on; omitted means no RSS exemption.
+      required:
+        - execution_connection_id
+      properties:
+        execution_connection_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Name of the connection the call executes on, without credentials.
+          example: snowhouse
+        rss_connection_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Connection the RSS assertion covers; RSS applies only when it equals execution_connection_id.
+          example: snowhouse
+        rss_enabled:
+          type: boolean
+          description: Client assertion that RSS is enforced on rss_connection_id; trusted, not verified by the server, and omitted means false, while CNG's in-process evaluation builds it from the sandbox session, never from a request.
+          example: true
+        rss_read_only:
+          type: boolean
+          description: The RSS on rss_connection_id only allows reads, so its exemption covers read-only statements alone; omitted means it covers every statement.
+          example: false
+        sql_dialect:
+          type: string
+          enum:
+            - snowflake
+            - postgres
+          description: SQL dialect of the execution connection; omitted means snowflake.
+          example: snowflake
+    PermissionEvaluationSandboxFileAccess:
+      type: object
+      description: One sandbox runtime path check.
+      required:
+        - path
+        - operation
+        - path_allowed
+      properties:
+        path:
+          type: string
+          minLength: 1
+          description: The path the sandbox checked, as the tool call names it.
+          example: ./src/main.go
+        operation:
+          type: string
+          enum:
+            - read
+            - write
+          description: File operation the sandbox checked.
+          example: write
+        path_allowed:
+          type: boolean
+          description: Whether the sandbox runtime allows the path.
+          example: false
+    PermissionEvaluationToolFacts:
+      type: object
+      description: What the client knows about one tool call.
+      properties:
+        connection:
+          $ref: '#/components/schemas/PermissionEvaluationConnection'
+        sandbox_file_access:
+          type: array
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/PermissionEvaluationSandboxFileAccess'
+          description: The sandbox runtime's path checks for the call's files; omitted when the sandbox checked none, which adds no sandbox restriction, and CNG's in-process evaluation builds these from the sandbox session, never from a request.
+    PermissionEvaluationEnvironment:
+      type: object
+      description: Where the client runs tools.
+      required:
+        - platform
+        - shell
+        - working_dir
+        - home_dir
+      properties:
+        platform:
+          type: string
+          minLength: 1
+          description: Client operating system as Node's os.platform() reports it; the server reads darwin and win32 (or windows) in any case, and any other value as linux.
+          example: darwin
+        shell:
+          type: string
+          enum:
+            - bash
+            - sh
+            - zsh
+            - fish
+            - powershell
+            - cmd
+          description: Shell that runs bash tool commands; sh and fish are parsed with the bash grammar, since clients run those commands with bash -c whatever the login shell is.
+          example: bash
+        working_dir:
+          type: string
+          minLength: 1
+          description: Client working directory that relative paths resolve against.
+          example: /Users/jdoe/projects/app
+        home_dir:
+          type: string
+          minLength: 1
+          description: Client home directory that ~ in protected paths expands to.
+          example: /Users/jdoe
+        scope_dirs:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 4096
+          description: Directories file access is scoped to; omitted means none.
+          example: '["/Users/jdoe/projects/app"]'
+        sql_read_only:
+          type: boolean
+          description: SQL read-only mode; omitted means off.
+          example: false
+        bypass_requires_sql_write_permission:
+          type: boolean
+          description: In bypass mode, SQL that writes or can't be analyzed still asks and gets no RSS exemption; omitted means false.
+          example: false
+        permission_prompt_tool_configured:
+          type: boolean
+          description: Whether a permission prompt tool answers asks; omitted means false.
+          example: false
+        tools:
+          type: object
+          maxProperties: 32
+          additionalProperties:
+            $ref: '#/components/schemas/PermissionEvaluationToolFacts'
+          description: Facts only the client knows about each tool call, keyed by a tool_use_id in the request's tools.
+    PermissionEvaluationClientPermissionState:
+      type: object
+      description: The client's permission settings, shared by every tool call in the request.
+      properties:
+        rules:
+          $ref: '#/components/schemas/PermissionEvaluationRules'
+        allow_list:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 4096
+          description: Allowed tool patterns; omit when no allowlist is configured, since an empty list allows no tool.
+          example: '["Bash(git:*)"]'
+        deny_list:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 4096
+          description: Disallowed tool patterns; omitted means none.
+          example: '["Bash(rm:*)"]'
+        environment:
+          $ref: '#/components/schemas/PermissionEvaluationEnvironment'
+    PermissionEvaluationPreToolUse:
+      type: object
+      description: The client's PreToolUse hook outcome for the call; evaluation never reruns hooks.
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - NOT_CONFIGURED
+            - COMPLETED
+            - FAILED
+          description: Whether a matching PreToolUse hook ran and finished.
+          example: COMPLETED
+        decision:
+          type: string
+          enum:
+            - allow
+            - ask
+            - deny
+          description: Aggregated hook decision; omitted when no hook decided.
+          example: ask
+        updated_input:
+          type: object
+          additionalProperties: true
+          description: The tool input the hook replaced the stored one with, which is the input evaluated; omitted when the hook kept it.
+    PermissionEvaluationTool:
+      type: object
+      required:
+        - tool_use_id
+        - pre_tool_use_hook_result
+      properties:
+        tool_use_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: A tool use in the evaluated assistant message, unique within the request.
+          example: toolu_123
+        pre_tool_use_hook_result:
+          $ref: '#/components/schemas/PermissionEvaluationPreToolUse'
+    PermissionEvaluationRequest:
+      type: object
+      x-snowflake-undocumented: true
+      description: Attached requests set thread_id and message_id and detached ones set local_grants and local_history, any other mix being a 400; a field is set when present and not null, and the server, not the decoder, enforces every rule here.
+      required:
+        - agent_run_request_id
+        - mode
+        - tools
+      properties:
+        thread_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: Thread that holds message_id, as a string of its positive int64 id, at most 9223372036854775807; set with message_id when attached.
+          example: '7184'
+        message_id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: Assistant message whose tool calls are evaluated, as a string of its positive int64 id, at most 9223372036854775807; set with thread_id when attached.
+          example: '7188'
+        local_grants:
+          $ref: '#/components/schemas/PermissionEvaluationLocalGrants'
+        local_history:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            description: One message in agent:run's message shape.
+          description: The conversation when detached, which must fit the 9 MiB body cap; the tool calls are read from its last assistant message.
+        agent_run_request_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Request id (X-Snowflake-Request-ID) of the agent:run that produced the tool calls, which keys the auto mode model list handoff.
+          example: 01afef9d-0607-0550-0001-dd270c3902d7
+        mode:
+          type: string
+          enum:
+            - ask
+            - auto
+            - bypass
+          description: Client permission mode, one of ask, auto and bypass; plan mode is not a permission mode, so a client in plan mode still sends one of the three.
+          example: ask
+        client_permission_state:
+          $ref: '#/components/schemas/PermissionEvaluationClientPermissionState'
+        tools:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/PermissionEvaluationTool'
+          description: Tool calls to evaluate, each evaluated independently.
+        experimental:
+          type: object
+          additionalProperties: true
+          description: Facts whose shape has not settled; the server reads the keys it knows and ignores the rest.
+          example: {}
+    PermissionEvaluationError:
+      type: object
+      x-snowflake-undocumented: true
+      description: Why one tool call was not evaluated.
+      required:
+        - code
+        - message
+        - retryable
+      properties:
+        code:
+          type: string
+          description: 'Error category, an extensible string; clients treat an unknown code as ANALYSIS_FAILED. Known codes: INVALID_ITEM, ANALYSIS_FAILED, TIMEOUT.'
+          example: ANALYSIS_FAILED
+        message:
+          type: string
+          description: Diagnostic without tool arguments or credentials.
+          example: Permission analysis failed.
+        retryable:
+          type: boolean
+          description: Whether resending the same tool_use_id may succeed; true only for TIMEOUT.
+          example: false
+    PermissionEvaluationResult:
+      type: object
+      x-snowflake-undocumented: true
+      description: A verdict with its code, message and grant_options, or an error, never both.
+      required:
+        - tool_use_id
+      properties:
+        tool_use_id:
+          type: string
+          description: Tool use ID from the request.
+          example: toolu_123
+        verdict:
+          type: string
+          enum:
+            - allow
+            - ask
+            - deny
+          description: Final permission decision.
+          example: ask
+        code:
+          type: string
+          description: 'What decided the verdict, an extensible string whose suffix (_ALLOWS, _ASKS, _DENIES) names the verdict; clients treat an unknown code as generic. Known codes: DEFAULT_ASKS, UNSPLIT_COMMAND_ASKS, UNRESOLVED_WRITE_ASKS, TOOL_ALWAYS_ASKS, RULE_ASKS, HOOK_ASKS, PROMPT_TOOL_ASKS, PROTECTED_PATH_ASKS, ANALYZER_ALLOWS, BYPASS_MODE_ALLOWS, AUTO_MODE_ALLOWS, RSS_ALLOWS, GRANT_ALLOWS, ALLOW_LIST_ALLOWS, RULE_ALLOWS, HOOK_ALLOWS, SANDBOX_EXEMPT_ALLOWS, DENY_LIST_DENIES, ALLOW_LIST_DENIES, RULE_DENIES, HOOK_DENIES, PROTECTED_PATH_DENIES, SANDBOX_PATH_DENIES, SQL_READ_ONLY_DENIES.'
+          example: DEFAULT_ASKS
+        message:
+          type: string
+          description: Human-readable explanation of the verdict.
+          example: Approval required by a permission rule.
+        grant_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionEvaluationGrantOption'
+          description: Choices to offer the user; nonempty only when verdict is ask.
+        error:
+          $ref: '#/components/schemas/PermissionEvaluationError'
+    PermissionEvaluationResponse:
+      type: object
+      x-snowflake-undocumented: true
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionEvaluationResult'
+          description: One result per tool call, in request order.
+  parameters:
+    run_id:
+      name: run_id
+      description: The Agent Run ID. Used to identify async runs. In the format {thread_id}-{user_message_id}.
+      required: true
+      in: path
+      x-sf-path-param-non-identifier: true
+      schema:
+        type: string
+        x-sf-sql-identifier: false
+    starting_after:
+      name: starting_after
+      description: The sequence number offset to start streaming from (non-inclusive). If not provided the entire output will be streamed.
+      required: false
+      in: query
+      schema:
+        type: integer
+    database:
+      name: database
+      description: Identifier (i.e. name) for the database to which the resource belongs. You can use the `/api/v2/databases` GET request to get a list of available databases.
+      required: true
+      in: path
+      schema:
+        example: TEST_DB
+        $ref: '#/components/schemas/Identifier'
+    schema:
+      name: schema
+      description: Identifier (i.e. name) for the schema to which the resource belongs. You can use the `/api/v2/databases/{database}/schemas` GET request to get a list of available schemas for the specified database.
+      required: true
+      in: path
+      schema:
+        example: TEST_SCHEMA
+        $ref: '#/components/schemas/Identifier'
+    name:
+      name: name
+      description: Identifier (i.e. name) for the resource.
+      required: true
+      in: path
+      schema:
+        example: TEST_NAME
+        $ref: '#/components/schemas/Identifier'
+    createMode:
+      name: createMode
+      description: |-
+        Parameter allowing support for different modes of resource creation. Possible values include:
+        - `errorIfExists`: Throws an error if you try to create a resource that already exists.
+        - `orReplace`: Automatically replaces the existing resource with the current one.
+        - `ifNotExists`: Creates a new resource when an alter is requested for a non-existent resource.
+      in: query
+      schema:
+        type: string
+        enum:
+          - errorIfExists
+          - orReplace
+          - ifNotExists
+        example: ifNotExists
+        default: errorIfExists
+  headers:
+    X-Snowflake-Request-ID:
+      description: Unique ID of the API request.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    400BadRequest:
+      description: Bad Request. The request payload is invalid or malformed. This happens if the application didn't send the correct request payload. The response body may include the error code and message indicating the actual cause. The application must reconstruct the request body for retry.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    401Unauthorized:
+      description: Unauthorized. The request is not authorized. This happens if the attached access token is invalid or missing. The response body may include the error code and message indicating the actual cause, e.g., expired, invalid token. The application must obtain a new access token for retry.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    403Forbidden:
+      description: Forbidden. The request is forbidden. This can also happen if the request is made even if the API is not enabled.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    404NotFound:
+      description: Not Found. The request endpoint is not valid. This happens if the API endpoint does not exist, or if the API is not enabled.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    405MethodNotAllowed:
+      description: Method Not Allowed. The request method doesn't match the supported API. This happens, for example, if the application calls the API with GET method but the endpoint accepts only POST.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    408RequestTimeout:
+      description: Request Timeout. This indicates that the request from the client timed out and was not completed by the server.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    409Conflict:
+      description: Conflict. The requested operation could not be performed due to a conflicting state that could not be resolved. This usually happens when a CREATE request was performed when there is a pre-existing resource with the same name, and also without one of the options orReplace/ifNotExists.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    500InternalServerError:
+      description: Internal Server Error. The server hit an unrecoverable system error. The response body may include the error code and message for further guidance. The application owner may need to reach out the customer support.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    503ServiceUnavailable:
+      description: Service Unavailable. The request was not processed due to server side timeouts. The application may retry with backoff. The jittered backoff is recommended.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    504GatewayTimeout:
+      description: Gateway Timeout. The request was not processed due to server side timeouts. The application may retry with backoff. The jittered backoff is recommended.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    200SuccessResponse:
+      description: Successful request.
+      headers:
+        X-Snowflake-Request-ID:
+          $ref: '#/components/headers/X-Snowflake-Request-ID'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SuccessResponse'

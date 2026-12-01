@@ -1,5 +1,6 @@
 ---
-exclude: ^(.*egg.info.*|.*/parameters.py$|.*\.py_template|.*/experimental/.*|.*/fixtures/.*|docs/source/_themes/.*|.*\.patch|.*/static/swagger-ui-bundle\.js$|.*/static/swagger-ui\.css$)
+# In the standalone Agents SDK only Python, type stubs, Markdown (other than the generated models) and BUILD files are checked.
+exclude: ^(distributions/snowflake-cortex-agent-sdk/(.*/_generated/.*|(?!(.*/)?BUILD\.bazel$)(?!.*\.(pyi?|md)$))|.*egg.info.*|.*/parameters.py$|.*\.py_template|.*/experimental/.*|.*/fixtures/.*|docs/source/_themes/.*|.*\.patch|.*/static/swagger-ui-bundle\.js$|.*/static/swagger-ui\.css$)
 repos:
   - repo: local
     hooks:
@@ -94,8 +95,7 @@ repos:
     hooks:
       - id: darglint
         language_version: python3
-        # Exclude test files.
-        exclude: ^.*(_test.py)$
+        exclude: ^(.*(_test.py))$
   - repo: https://github.com/igorshubovych/markdownlint-cli  # config: .markdownlint.yaml
     rev: v0.36.0
     hooks:
@@ -142,7 +142,7 @@ repos:
     rev: 0.26.3
     hooks:
       - id: check-jsonschema
-        files: ^requirements.*\.yml$
+        files: ^distributions/[^/]+/requirements\.yml$
         args:
           - --schemafile
           - bazel/requirements/requirements.schema.json

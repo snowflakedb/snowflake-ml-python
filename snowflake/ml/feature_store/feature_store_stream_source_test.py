@@ -320,28 +320,43 @@ class ListStreamSourcesTest(absltest.TestCase):
 
         fs._session.create_dataframe.assert_called_once()
         self.assertEqual(result, mock_df)
+        fs._metadata_manager.list_stream_sources_dataframe.assert_not_called()
 
     def test_list_when_table_exists(self) -> None:
-        """Test list_stream_sources issues correct SQL when metadata table exists."""
+        """Test list_stream_sources returns the metadata manager's listing when metadata table exists."""
         fs = _create_feature_store_with_mocks()
         fs._metadata_manager.table_exists.return_value = True
-        fs._metadata_manager.table_path = "TEST_DB.TEST_SCHEMA.__FEATURE_STORE_METADATA__"
 
-        mock_df = MagicMock()
-        fs._session.sql.return_value = mock_df
+        result = fs.list_stream_sources()
 
-        fs.list_stream_sources()
+        fs._metadata_manager.list_stream_sources_dataframe.assert_called_once_with()
+        # Returned unevaluated; the caller decides when the query runs.
+        self.assertEqual(fs._metadata_manager.list_stream_sources_dataframe.return_value.mock_calls, [])
+        self.assertEqual(result, fs._metadata_manager.list_stream_sources_dataframe.return_value)
+        fs._session.sql.assert_not_called()
 
-        # Verify SQL was called
-        fs._session.sql.assert_called_once()
-        sql = fs._session.sql.call_args[0][0]
+    def test_list_failure_raises(self) -> None:
+        """Test that a failure building the listing is raised as RuntimeError (unwrapped by dispatch_decorator)."""
+        fs = _create_feature_store_with_mocks()
+        fs._metadata_manager.table_exists.return_value = True
+        fs._metadata_manager.list_stream_sources_dataframe.side_effect = RuntimeError("DB error")
 
-        # Check that the SQL references the metadata table and correct object type
-        self.assertIn("STREAM_SOURCE", sql)
-        self.assertIn("STREAM_SOURCE_CONFIG", sql)
-        self.assertIn("TEST_DB.TEST_SCHEMA.__FEATURE_STORE_METADATA__", sql)
-        self.assertIn("NAME", sql)
-        self.assertNotIn("TIMESTAMP_COL", sql)
+        with self.assertRaises(RuntimeError) as cm:
+            fs.list_stream_sources()
+        self.assertEqual(
+            f"({error_codes.INTERNAL_SNOWPARK_ERROR}) Failed to list stream sources: DB error",
+            str(cm.exception),
+        )
+
+    def test_table_check_failure_is_not_wrapped(self) -> None:
+        """A failure checking for the metadata table reaches the caller as raised, outside the listing's wrapping."""
+        fs = _create_feature_store_with_mocks()
+        fs._metadata_manager.table_exists.side_effect = RuntimeError("table check failed")
+
+        with self.assertRaises(RuntimeError) as cm:
+            fs.list_stream_sources()
+        self.assertEqual("table check failed", str(cm.exception))
+        fs._metadata_manager.list_stream_sources_dataframe.assert_not_called()
 
 
 class StreamSourceCaseSensitivityTest(absltest.TestCase):

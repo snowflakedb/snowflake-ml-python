@@ -11,7 +11,8 @@ from snowflake.ml.model._client.model_spec import (
 )
 from snowflake.ml.model._model_composer.model_manifest import model_manifest_schema
 
-_SPEC_VERSION = "2.0"
+SPEC_VERSION = "2.0"
+_SPEC_VERSION = SPEC_VERSION
 _IS_PARTITION_PROPERTY = "is_partition"
 _FUNCTION_TYPES = frozenset(function_type.value for function_type in model_manifest_schema.ModelMethodFunctionTypes)
 
@@ -31,10 +32,6 @@ class ModelExtensionSpecV2(model_spec.ModelSpec):
         model_section = raw_spec.get("model")
         if not isinstance(model_section, Mapping):
             raise ValueError("model specification: model section must be a mapping.")
-        # TODO(SNOW-4243898): Require a non-empty model.name once stored specifications include it.
-        model_name = model_section.get("name")
-        if model_name is not None and not isinstance(model_name, str):
-            raise ValueError("model specification: model name must be a string.")
 
         serving_section = raw_spec.get("serving")
         if not isinstance(serving_section, Mapping):

@@ -376,6 +376,45 @@ class XgboostVersionHandlingTest(absltest.TestCase):
                     self.assertIn("XGBoost version 3.1.0", str(context.exception))
                     self.assertIn("SHAP >= 0.50.0", str(context.exception))
 
+    def _save_multiclass_with_explainability(self, tmpdir: str, **save_kwargs: Any) -> list[str]:
+        iris = datasets.load_iris(as_frame=True)
+        classifier = xgboost.XGBClassifier(n_estimators=5, max_depth=3, n_jobs=1)
+        classifier.fit(iris.data, iris.target)
+        model_packager.ModelPackager(os.path.join(tmpdir, "model1")).save(
+            name="model1",
+            model=classifier,
+            sample_input_data=iris.data,
+            metadata={"author": "test", "version": "1"},
+            options=model_types.XGBModelSaveOptions(enable_explainability=True),
+            **save_kwargs,
+        )
+        pk = model_packager.ModelPackager(os.path.join(tmpdir, "model1"))
+        pk.load(meta_only=True)
+        assert pk.meta
+        return [dep for dep in pk.meta.env.conda_dependencies if "shap" in dep]
+
+    def test_shap_dependency_requires_0_50_for_xgboost_3_1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.object(xgboost, "__version__", "3.1.0"):
+            self.assertEqual(self._save_multiclass_with_explainability(tmpdir, python_version="3.11"), ["shap>=0.50.0"])
+
+    def test_shap_dependency_keeps_default_floor_before_xgboost_3_1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.object(xgboost, "__version__", "3.0.5"):
+            self.assertEqual(self._save_multiclass_with_explainability(tmpdir, python_version="3.10"), ["shap>=0.46.0"])
+
+    def test_shap_dependency_respects_user_pin(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.object(xgboost, "__version__", "3.1.0"):
+            self.assertEqual(
+                self._save_multiclass_with_explainability(
+                    tmpdir, python_version="3.11", conda_dependencies=["shap==0.51.0"]
+                ),
+                ["shap==0.51.0"],
+            )
+
+    def test_shap_dependency_rejects_python_3_10_for_xgboost_3_1(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, mock.patch.object(xgboost, "__version__", "3.1.0"):
+            with self.assertRaisesRegex(ValueError, "requires shap>=0.50.0, which needs Python 3.11 or later"):
+                self._save_multiclass_with_explainability(tmpdir, python_version="3.10")
+
     def test_shap_compatible_with_xgboost_before_3_1(self) -> None:
         """Test that any SHAP version works with XGBoost < 3.1.0."""
         cal_data = datasets.load_breast_cancer()

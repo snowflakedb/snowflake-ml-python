@@ -17,6 +17,7 @@ py_library(
     srcs = ["_utils.py"],
     deps = [
         "//snowflake/ml/_internal:env",
+        "//snowflake/ml/_internal:env_utils",
         "//snowflake/ml/model:model_signature",
         "//snowflake/ml/model:type_hints",
         "//snowflake/ml/model/_model_composer/model_method",

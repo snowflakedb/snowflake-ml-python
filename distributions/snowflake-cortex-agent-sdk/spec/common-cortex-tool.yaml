@@ -1,0 +1,672 @@
+components:
+  schemas:
+    ToolResults:
+      type: object
+      description: |
+        Represents the results of a tool execution. Contains both the input parameters
+        and output results from the tool execution.
+      required:
+        - type
+        - tool_results
+      properties:
+        type:
+          type: string
+          description: Identifies this as tool results content
+          enum: [ tool_results ]
+        tool_results:
+          type: object
+          description: Container for tool execution results and metadata
+          required:
+            - tool_use_id
+            - name
+            - content
+          properties:
+            tool_use_id:
+              type: string
+              description: Unique identifier linking this result to its corresponding tool use request
+              example: "tool_123456"
+            name:
+              type: string
+              description: Name of the tool that was executed. Must match a tool name from the tools array
+              example: "Analyst1"
+            content:
+              type: array
+              description: Array of content elements produced by the tool execution
+              example:
+                - type: "json"
+                  json: {"sql_query": "SELECT * FROM sales LIMIT 10"}
+                - type: "text"
+                  text: "Query generated successfully"
+              items:
+                discriminator:
+                  propertyName: type
+                  mapping:
+                    json: '#/components/schemas/JSONContent'
+                    text: '#/components/schemas/TextContent'
+            status:
+              type: string
+              description: status indicators for the tool execution
+              example: "success"
+            result:
+              type: object
+              description: Additional result data in an arbitrary structure
+              example: {"query_id": "abc123", "row_count": 150}
+              additionalProperties: true
+
+    TextContent:
+      type: object
+      description: |
+        Represents plain text content in a message.
+        Used for simple text exchanges and natural language responses.
+      required:
+        - type
+        - text
+      properties:
+        type:
+          type: string
+          description: Identifies this as text content.
+          enum: [ text ]
+        text:
+          type: string
+          description: The actual text content of the message.
+          example: "Based on the analysis, our top three customers by revenue are Acme Corp ($1.2M), TechGiant ($980K), and MegaCorp ($875K)."
+
+    StreamingTextContent:
+      type: object
+      description: |
+        Represents plain text content in a message.
+        Used for simple text exchanges and natural language responses.
+      properties:
+        type:
+          type: string
+          description: Identifies this as text content.
+          enum: [ text ]
+        content:
+          type: string
+          description: The actual text content of the message.
+          example: "Based on the analysis, our top three customers by revenue are Acme Corp ($1.2M), TechGiant ($980K), and MegaCorp ($875K)."
+
+    JSONContent:
+      type: object
+      description: Represents structured JSON data in a message
+      required:
+        - type
+        - json
+      properties:
+        type:
+          type: string
+          description: Identifies this as JSON content
+          enum: [ json ]
+        json:
+          type: object
+          description: Arbitrary JSON data structure
+          example: {"key": "value", "numbers": [1, 2, 3]}
+          additionalProperties: true
+
+    ToolUse:
+      type: object
+      description: |
+        Represents a request to use a specific tool. Contains the tool identifier
+        and input parameters for the execution.
+      required:
+        - type
+        - tool_use
+      properties:
+        type:
+          type: string
+          description: Identifies this as a tool use request
+          enum: [tool_use]
+        tool_use:
+          type: object
+          description: Container for tool use request details
+          required:
+            - tool_use_id
+            - name
+            - input
+          properties:
+            tool_use_id:
+              type: string
+              description: Unique identifier for this tool use request
+              example: "tool_001"
+            name:
+              type: string
+              description: Name of the tool to execute. Must match a tool name from the tools array
+              example: "Analyst1"
+            input:
+              type: object
+              description: Input parameters for the tool execution
+              example: {
+                "query": "What are the top selling products?",
+                "limit": 5
+              }
+              additionalProperties: true
+
+    RichText:
+      type: object  # TODO(astepniak): This is a quick implementation to move fast. Full schema should be defined in the future.
+      description: Rich text object
+
+    Table:
+      type: object  # TODO(astepniak): This is a quick implementation to move fast. Full schema should be defined in the future.
+      description: Table object
+
+    Chart:
+      type: object  # TODO(astepniak): This is a quick implementation to move fast. Full schema should be defined in the future.
+      description: Chart object
+
+    Compaction:
+      type: object
+      description: |
+        Represents a conversation summary produced by on-demand compaction.
+        Returned by agent:compact (stateless mode) and fed back on the next
+        agent:run turn to continue from a compacted history.
+      required:
+        - type
+        - summary
+      properties:
+        type:
+          type: string
+          description: Identifies this as compaction content.
+          enum: [ compaction ]
+        summary:
+          type: string
+          description: |
+            The generated conversation summary. Bounds are enforced downstream, not at this
+            schema boundary: the orchestrator caps the summary at its parse boundary before it is
+            folded into the LLM continuation prompt (the authoritative guard), and server-persisted
+            summaries are separately bounded by CORTEX_MESSAGE_PAYLOAD_MAX_BYTES (~300 KB).
+
+    StreamingToolUse:
+      type: object
+      description: |
+        Represents a request to use a specific tool. Contains the tool identifier
+        and input parameters for the execution.
+      properties:
+        tool_use_id:
+          type: string
+          description: Unique identifier for this tool use request
+        name:
+          type: string
+          description: Name of the tool to execute. Must match a tool name from the tools array
+        input:
+          type: string
+
+    Tool:
+      type: object
+      description: |
+        Defines a tool that can be used by the agent.
+        Tools provide specific capabilities like data analysis, search, or generic functions.
+      required:
+        - tool_spec
+      properties:
+        tool_spec:
+          type: object
+          description: Specification of the tool's type, configuration, and input requirements
+          required:
+            - type
+            - name
+          properties:
+            type:
+              type: string
+              description: |
+                The type of tool capability. Can be specialized types like
+                'cortex_analyst_text_to_sql' or 'generic' for general-purpose tools.
+              example: "generic"
+            name:
+              type: string
+              description: |
+                Unique identifier for referencing this tool instance.
+                Used to match with configuration in tool_resources.
+              example: "get_weather"
+            description:
+              type: string
+              description: Description of the tool to be considered for tool use
+            input_schema:
+              type: object
+              description: |
+                JSON Schema definition of the expected input parameters for this tool.
+                Required for generic tools to specify their input requirements.
+              properties:
+                type:
+                  type: string
+                  description: The type of the input schema object
+                  example: "object"
+                properties:
+                  type: object
+                  description: Definitions of each input parameter
+                required:
+                  type: array
+                  description: List of required input parameter names
+                  items:
+                    type: string
+              additionalProperties: true
+              example:
+                type: "object"
+                properties:
+                  location:
+                    type: "string"
+                    description: "The city and state, e.g. San Francisco, CA"
+                required: ["location"]
+
+    StageMount:
+      type: object
+      description: |
+        A Snowflake stage or versioned stage to mount into the coding-agent sandbox.
+      required:
+        - stage_name
+        - is_vstage
+        - mount_path
+      properties:
+        stage_name:
+          type: string
+          description: Fully qualified Snowflake stage or versioned-stage object name.
+          example: DB.SCHEMA.NOTEBOOKS
+        is_vstage:
+          type: boolean
+          description: Whether this is a versioned Snowflake object rather than an ordinary stage.
+        vstage_namespace:
+          type: string
+          description: Required when is_vstage is true. Identifies the versioned-object namespace.
+          example: notebook
+        vstage_version:
+          type: string
+          description: |
+            Versioned-stage version to mount, such as live, head, or a named version.
+            Omit for an ordinary non-versioned stage. When omitted on a versioned stage,
+            the service uses its coding-agent default.
+          example: live
+        mount_path:
+          type: string
+          description: Absolute sandbox path at which to mount the stage.
+          example: /mnt/notebooks
+        readonly:
+          type: boolean
+          default: false
+          description: Whether writes from the sandbox are prohibited.
+        encryption_type:
+          type: string
+          enum: [auto, sse, cse]
+          description: |
+            Encryption mode for an ordinary non-versioned stage. Omit for a versioned stage.
+
+    ToolResources:
+      type: object
+      description: |
+        Configuration for each tool referenced in the tools array.
+        Each key must equal the name field of the corresponding tools[].tool_spec.
+        A code_toolset_all tool's entry may include workspace_mounts and stage_mounts.
+        Each stage_mounts item is a StageMount.
+      example:
+        "Search1": {
+          "search_service": "db.schema.service_name",
+          "filters": {"field": "value"},
+          "max_results": 5
+        }
+      additionalProperties:
+        discriminator: # acting as oneOf
+          propertyName: type
+          mapping:
+            analyst: '#/components/schemas/AnalystResource'
+            search: '#/components/schemas/SearchResource'
+        additionalProperties: true  # Allow any additional properties for future tool types
+
+    AnalystResource:
+      type: object
+      description: |
+        Configuration for text-to-SQL analysis tool.
+        Provides parameters for SQL query generation and execution.
+      properties:
+        semantic_model_file:
+          type: string
+          description: |
+            The path to a file stored in a Snowflake Stage holding the semantic model yaml.
+          example: "@my_stage/my_semantic_model.yaml"
+        semantic_view:
+          type: string
+          description: The name of the Snowflake native semantic model object
+          example: 'db.schema.semantic_view'
+        inline_semantic_model:
+          type: string
+          description: A string containing the entire semantic model yaml
+          example: 'name: my_semantic_model\ntables:\n  - name: orders\n...'
+      additionalProperties: true
+
+    SearchResource:
+      type: object
+      description: |
+        Configuration for search functionality.
+        Defines how document search and retrieval should be performed.
+      properties:
+        search_service:
+          type: string
+          description: |
+            The name of the search service.
+            Must in format: database.schema.service_name
+        name:
+          description: reserved
+          type: string
+        max_results:
+          type: integer
+          description: |
+            The number of search results used in LLM prompt.
+        title_column:
+          type: string
+          description: |
+            The title column of the document.
+        id_column:
+          type: string
+          description: |
+            The ID column of the document.
+        filter:
+          type: object
+          description: |
+            Filter query for search results.
+        experimental:
+          description: reserved
+          type: object
+      additionalProperties: true
+
+    ToolChoice:
+      type: object
+      nullable: true
+      description: |
+        Configures how tools should be selected and used during the interaction.
+        Controls whether tool use is automatic, required, limited to specific tools, or excludes
+        specific tools.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: |
+            Determines how tools are selected:
+            * auto - Automatic tool selection (default)
+            * required - Must use at least one tool
+            * tool - Use specific named tools
+            * exclude - Automatic tool selection excluding specific named tools
+          example: "required"
+        name:
+          type: array
+          description: |
+            List of specific tool names to use when type is 'tool', or executable tool names to
+            remove from the effective tool set when type is 'exclude'.
+          example: ["Analyst1", "Search1"]
+          items:
+            type: string
+
+    SkillChoice:
+      type: object
+      nullable: true
+      description: |
+        Configures which skills from the agent specification should be available during the interaction.
+        Controls whether all skills are available, specific ones are filtered, or if skill use is required.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          default: "auto"
+          description: |
+            Determines how skills are selected:
+            * auto - Skills are automatically selected (default behavior controlled by name array)
+            * required - At least one of the specified skills must be used in the response
+          example: "auto"
+        name:
+          type: array
+          description: |
+            List of skill names from the agent spec to filter or require.
+            Behavior depends on type:
+            * If omitted or null: Use all skills from agent spec (default)
+            * If provided with skill names: Filter to only these named skills
+            * If empty array []: Disable all skills (no skills available)
+
+            For type "required": Specifies which skills to consider, and at least one must be used
+          example: ["forecaster_skill", "profit_sharing_skill"]
+          items:
+            type: string
+
+    Message:
+      type: object
+      description: |
+        Represents a single message in the conversation.
+        Can be either from the user or the assistant.
+      required:
+        - role
+        - content
+      properties:
+        role:
+          type: string
+          description: |
+            Identifies who sent the message - either the user or the assistant.
+            User messages typically contain queries, while assistant messages contain responses and tool results.
+        content:
+          type: array
+          description: |
+            Array of content elements making up the message.
+            Can include text, tool results, or custom content types.
+          items:
+            discriminator: # acting as oneOf
+              propertyName: type
+              mapping:
+                text: '#/components/schemas/TextContent'
+                tool_result: '#/components/schemas/ToolResults'
+                tool_use: '#/components/schemas/ToolUse'
+                rich_text: '#/components/schemas/RichText'
+                table: '#/components/schemas/Table'
+                chart: '#/components/schemas/Chart'
+                compaction: '#/components/schemas/Compaction'
+
+    AgentRunResponse:
+      type: object
+      description: |
+        The response from running the agent.
+        Contains the assistant's response message(s).
+      required:
+        - messages
+      properties:
+        messages:
+          type: array
+          description: |
+            The messages produced by the assistant in response.
+            Usually contains tool results followed by a natural language summary.
+          items:
+            $ref: '#/components/schemas/Message'
+
+    AgentModels:
+      type: object
+      description: |
+        Model configuration for the agent.
+      properties:
+        orchestration:
+          type: string
+          description: |
+            Model to use for orchestration. If not provided, a model is automatically selected.
+          example: llama3.3-70B
+
+    AgentOrchestration:
+      type: object
+      description: |
+        Orchestration configuration for the agent.
+      properties:
+        budget:
+          type: object
+          description: |
+            Budget constraints for the agent.
+          properties:
+            seconds:
+              type: integer
+              description: |
+                Time budget in seconds.
+              example: 30
+            tokens:
+              type: integer
+              description: |
+                Token budget.
+              example: 16000
+        capabilities:
+          type: object
+          description: |
+            Toggles for orchestration-level agent capabilities.
+          properties:
+            analytical_search:
+              type: boolean
+              description: |
+                Whether analytical search is enabled.
+        # Intentionally `type: string` without `enum:` — unknown values are treated as unset
+        # and fall back to `CORTEX_AGENT_TOOL_NOT_ACCESSIBLE_DEFAULT`. Tightening this to an
+        # enum would turn the fallback path into a hard 400 and break clients that predate a
+        # future mode addition. See `AgentApiConstants.ToolAccessModes.fromWireValue()`.
+        tool_not_accessible:
+          type: string
+          description: |
+            Partial-access mode for tools that fail access checks. One of:
+            `accept` (soft-annotate inaccessible tools and continue),
+            `reject` (return a combined error listing every inaccessible tool), or
+            `legacy` (old behavior for some tools like `cortex_search` / `cortex_analyst`:
+            hard-reject on the first failed pre-check; other tool types soft-annotate).
+            When unset, null, or set to an unknown value, the account-level
+            `CORTEX_AGENT_TOOL_NOT_ACCESSIBLE_DEFAULT` parameter is used, so
+            partial-access behavior is opt-in and an absent value never alters
+            existing behavior.
+          example: "accept"
+
+    AgentInstructions:
+      type: object
+      description: |
+        Instructions for the agent's behavior.
+      properties:
+        response:
+          type: string
+          description: |
+            Instructions for response generation.
+          example: "You will respond in a friendly but concise manner"
+        orchestration:
+          type: string
+          description: |
+            Instructions for orchestrating different tools.
+          example: "For any query related to revenue we should use Analyst; For all policy questions we should use Search"
+        system:
+          type: string
+          description: |
+            System instructions for the agent.
+          example: "You are a friendly agent .."
+        sample_questions:
+          type: array
+          description: |
+            Sample questions for the agent.
+          items:
+            $ref: '#/components/schemas/SampleQuestion'
+
+    SampleQuestion:
+      type: object
+      description: |
+        Sample question.
+      properties:
+        question:
+          type: string
+          description: |
+            Sample question.
+        answer:
+          x-snowflake-undocumented: true
+          type: string
+          description: |
+            Optional sample answer.
+
+    McpConfig:
+      type: object
+      description: |
+        Controls how MCP servers are selected at agent run time.
+        Mutually exclusive with mcp_servers: when mcp_config.selection is "all", mcp_servers must not be set.
+      properties:
+        selection:
+          type: string
+          enum: [all, specified]
+          default: specified
+          description: |
+            MCP server selection mode.
+            "specified" (default) — use the explicit mcp_servers list.
+            "all" — resolve every MCP server the caller has USAGE privilege on at request time.
+        types:
+          type: array
+          description: |
+            Optional type filter applied when selection is "all".
+            Omit or leave empty to include all server types.
+            "internal" — Snowflake-hosted MCP servers.
+            "external" — externally-managed MCP servers (EXTERNAL_MCP).
+            "custom"   — SPCS-backed custom MCP servers (CUSTOM_MCP).
+            "managed"  — Snowflake-managed path-based MCP servers (MANAGED_MCP).
+          items:
+            type: string
+            enum: [internal, external, custom, managed]
+          example: [external, custom]
+
+    McpServerWrapper:
+      type: object
+      description: |
+        Wrapper for MCP server specification.
+      properties:
+        server_spec:
+          $ref: '#/components/schemas/McpServerSpec'
+
+    McpServerSpec:
+      type: object
+      description: |
+        MCP server specification details.
+      properties:
+        name:
+          type: string
+          description: |
+            Fully qualified name of the MCP server (e.g., "database.schema.mcp_server_name").
+
+    SkillWrapper:
+      type: object
+      description: |
+        Wrapper for skill definitions from external sources.
+      required:
+        - name
+        - source
+      properties:
+        name:
+          type: string
+          description: |
+            Name of the skill. Must be unique within the agent.
+          example: "skill_name"
+        source:
+          $ref: '#/components/schemas/SkillSource'
+
+    SkillSource:
+      type: object
+      description: |
+        Source configuration for a skill, specifying where the skill code is located.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          description: |
+            The type of source location.
+            STAGE - Skill is stored in a Snowflake stage.
+            GIT_INTEGRATION - Skill is stored in a Git repository via integration.
+            SYSTEM - System-provided skill that does not require a path.
+
+            CORTEX_EXTENSION - Reference to a CORTEX EXTENSION by FQN; expanded server-side into the
+            extension's individual skills.
+
+          example: "STAGE"
+        path:
+          type: string
+          description: |
+            Path to the skill location.
+            For STAGE type: path to the skill in a Snowflake stage (e.g., "@db.schema.stage/folder").
+            For GIT_INTEGRATION type: path to the skill in a Git repository (e.g., "@db.schema.repo/commits/abc123def/skills/").
+            For CORTEX_EXTENSION type: the extension FQN (e.g., "MY_DB.MY_SCHEMA.MY_EXTENSION").
+            Not required for SYSTEM type.
+          example: "@my_db.my_schema.my_stage/folder"
+        version:
+          type: string
+          description: |
+            Optional version qualifier. Only applies to the CORTEX_EXTENSION type: pins which
+            committed version of the extension to expand. May be a concrete version name
+            (e.g. "VERSION$2") or an alias (e.g. "LAST", "DEFAULT"); the server resolves it to a
+            concrete committed version. When omitted, the extension's default (last committed)
+            version is used. Ignored for other source types.
+          example: "VERSION$2"

@@ -1,0 +1,412 @@
+components:
+  schemas:
+    CommonAgentRequest:
+      type: object
+      required:
+        - messages
+      properties:
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            The id of the thread.
+        parent_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            The id of the message from which this run should begin.
+        messages:
+          type: array
+          description: |
+            If thread id and parent message id are present, the current user messages in this conversation turn.
+            Else, the conversation history and current message. Contains both user queries and assistant responses in chronological order.
+          items:
+            $ref: 'common-cortex-tool.yaml#/components/schemas/Message'
+          minItems: 1
+        tool_choice:
+          $ref: 'common-cortex-tool.yaml#/components/schemas/ToolChoice'
+        skill_choice:
+          $ref: 'common-cortex-tool.yaml#/components/schemas/SkillChoice'
+        experimental:
+          description: |
+            Opaque object forwarded to the orchestrator unchanged.
+
+            `secrets` injects Snowflake SECRET values into the sandbox as environment
+            variables. Each item is `{"name": "DB.SCHEMA.SECRET", "env": {"<field>": "<ENV_VAR>"}}`.
+            The secret value is not part of the request; the caller needs READ on the
+            secret. `secret_string` is the GENERIC_STRING field; `username` and
+            `password` are the PASSWORD fields. OAUTH2 and cloud-provider tokens cannot
+            be environment variables (CNG rejects refreshable types on an env mount).
+
+            The value is delivered in the clear: CNG sets it as a real process
+            environment variable inside the sandbox container (inject_raw_value=true).
+            It is readable by any command the agent runs there, and is not redacted
+            from tool output, logs, or the conversation transcript. CNG has a
+            placeholder+proxy-substitution ("hide") delivery mode, but as of this
+            writing it is enabled on only a handful of preprod CNG clusters, not in
+            production — so production callers always get the plaintext-in-container
+            behavior described here.
+          type: object
+        variables:
+          type: object
+          description: |
+            Dictionary of variables with metadata.
+            Each variable can include value, type information, and flags indicating whether it's a session or prompt variable.
+        query_tags:
+          type: array
+          description: |
+            Query tags to be attached to the Snowflake session. These will be applied for all queries executed by the agent.
+          items: {}
+        tool_bindings:
+          type: object
+          description: |
+            Maps tools to their variable bindings. For each tool, specifies which input parameters
+            should be automatically injected with variable definitions.
+        origin_application:
+          type: string
+          description: |
+            The application that initiated this agent run request.
+            Used for tracking and analytics.
+          enum:
+            - "inline_copilot"
+            - "data_science_agent"
+            - "microsoft_teams"
+            - "coding_agent"
+            - "external"
+            - "snowflake_intelligence"
+            - "mcp"
+            - "agent_admin_ui"
+            - "cortex_code_snowsight"
+            - "autosuggest"
+            - "cortex_code_desktop"
+            - "sql_function"
+            - "coco_mobile"
+            - "coco_excel"
+            - "coco_gsheets"
+            - "slack_bot"
+            - "eval"
+            - "cortex_agent_sdk"
+          default: "external"
+          example: "external"
+        client_app:
+          type: string
+          description: |
+            The client application surface that originated this request (e.g. "ios", "android", "web").
+            Used for telemetry attribution in request_logs_all.
+        internal_metadata:
+          type: object
+          description: |
+            Internal metadata for the request. This field is reserved for internal use.
+        client_metadata:
+          type: object
+          description: |
+            Client-provided metadata for the request. Can be used by clients
+            to pass additional context or configuration.
+        stream:
+          type: boolean
+          description: |
+            Whether to return a streaming response (`text/event-stream`) or a non-streaming JSON response (`application/json`).
+            If true, the response will be streamed as Server-Sent Events. If false, the response will be returned as JSON.
+          default: true
+        background:
+          type: boolean
+          description: Whether to execute this request in background mode (asynchronously).
+          default: false
+    AgentRunRequest:
+      allOf:
+        - $ref: '#/components/schemas/CommonAgentRequest'
+        - type: object
+          description: |
+            The main request object for running the Cortex agent.
+            Contains all necessary information for processing a user query.
+          properties:
+            models:
+              $ref: 'common-cortex-tool.yaml#/components/schemas/AgentModels'
+            orchestration:
+              $ref: 'common-cortex-tool.yaml#/components/schemas/AgentOrchestration'
+            instructions:
+              $ref: 'common-cortex-tool.yaml#/components/schemas/AgentInstructions'
+            thinking_effort:
+              type: string
+              enum: [minimal, low, medium, high, xhigh, max]
+              description: |
+                Controls the reasoning effort used by the orchestration model. Higher
+                effort can improve complex-task quality at the cost of latency and tokens.
+                When omitted, the service selects the model- and agent-appropriate default.
+              example: high
+            model:
+              type: string
+              description: The identifier of the LLM to use for processing.
+              example: "anthropic-claude-3.5-Sonnet-v2"
+            response_instruction:
+              type: string
+              description: |
+                Optional instructions to guide the model's response style and behavior.
+                Can be used to set the tone, format, or specific requirements for responses.
+              example: "You will always maintain a friendly tone and provide concise responses with bullet points"
+            tools:
+              type: array
+              description: |
+                List of tools available for the agent to use.
+                Tools may have a corresponding configuration in tool_resources.
+              items:
+                $ref: 'common-cortex-tool.yaml#/components/schemas/Tool'
+              example:
+                - "tool_spec": {
+                  type: "cortex_analyst_text_to_sql",
+                  name: "Analyst1"
+                }
+            tool_resources:
+              $ref: 'common-cortex-tool.yaml#/components/schemas/ToolResources'
+            mcp_servers:
+              type: array
+              description: |
+                List of MCP (Model Context Protocol) servers to use for this request.
+                Each server is specified with a server_spec containing its fully qualified name.
+                Used when mcp_config.selection is "specified" (the default).
+              items:
+                $ref: 'common-cortex-tool.yaml#/components/schemas/McpServerWrapper'
+              example:
+                - server_spec:
+                    name: "my_database.my_schema.my_mcp_server"
+            mcp_config:
+              $ref: 'common-cortex-tool.yaml#/components/schemas/McpConfig'
+            skills:
+              type: array
+              description: |
+                List of skills available for the agent to use.
+                Each skill references external code from a stage or git repository.
+              items:
+                $ref: 'common-cortex-tool.yaml#/components/schemas/SkillWrapper'
+              example:
+                - name: "my_skill"
+                  source:
+                    type: "STAGE"
+                    path: "@my_database.my_schema.my_stage/skills/"
+            profile:
+              x-snowflake-undocumented: true
+              type: string
+              description: |
+                Fully qualified name of an AGENT object whose configuration (e.g., skills, tools) will be used
+                to enhance the incoming request. As of September 2026, only applies to CoCo requests, and hence
+                left undocumented. CoCo requests will fail if this field is provided but the resulting AGENT
+                object cannot be resolved (either doesn't exist, or the caller lacks USAGE on it).
+              example: '"MY_DB"."MY_SCHEMA"."MY_PROFILE"'
+    AgentCompactRequest:
+      type: object
+      description: |
+        Request for on-demand conversation compaction (POST /api/v2/cortex/agent:compact).
+        Two mutually-exclusive modes, selected by the presence of `thread_id`:
+          * Stateless (`messages`): summarize the supplied transcript inline;
+            nothing is persisted.
+          * Stateful (`thread_id`[, `end_message_id`]): read the thread up to
+            `end_message_id`, summarize, and persist a COMPACTION message. `end_message_id`
+            is optional; when omitted it defaults to the newest assistant message in the
+            thread by time.
+      properties:
+        model:
+          type: string
+          description: |
+            Optional. The identifier of the LLM to use for summarization. When omitted, the
+            service auto-selects a model (same behavior as agent:run, which also treats model
+            as optional).
+          example: "anthropic-claude-3.5-sonnet"
+        messages:
+          type: array
+          description: |
+            Stateless mode. The full conversation transcript to compact, as a contiguous
+            alternating user/assistant sequence starting with a user turn. Ignored when
+            `thread_id` is present.
+          items:
+            $ref: 'common-cortex-tool.yaml#/components/schemas/Message'
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            Stateful mode. The id of the thread to compact. When present, selects stateful
+            mode and `messages` is ignored.
+        end_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            Stateful mode. Optional. The id of the last message (range end) included in the
+            compaction. When omitted, defaults to the newest assistant message in the thread
+            by time (COMPACTION and other non-conversational rows, and any trailing user turn
+            with no assistant reply, are skipped); pass it explicitly for exact control,
+            especially on forked threads where the newest-by-time message may be on another
+            branch. Must be non-zero when provided. The persisted COMPACTION message is
+            anchored here (parent_message_id = end_message_id); continue via agent:run with
+            parent_message_id = end_message_id.
+    CompactResponse:
+      type: object
+      description: |
+        Result of on-demand compaction. A single uniform shape across both request modes:
+        `summary` is always the generated conversation summary; `end_message_id` is present
+        only when the compaction was persisted (stateful mode). The two modes differ only in
+        whether anything was persisted, and that difference is carried entirely by the
+        presence of `end_message_id` — no field changes meaning between modes.
+          * Stateless mode (request had `messages`, no `thread_id`): `summary` only,
+            `end_message_id` absent. Nothing is persisted; the client carries the summary
+            forward itself, wrapping it in a `compaction` content block (see the Compaction
+            schema) to prepend to the next agent:run request.
+          * Stateful mode (request had `thread_id`): `summary` plus `end_message_id`. The
+            COMPACTION message has been persisted to the thread anchored at `end_message_id`;
+            continue via agent:run with parent_message_id = end_message_id (the orchestrator
+            folds the persisted summary — do not also prepend it).
+      properties:
+        summary:
+          type: string
+          description: |
+            The generated conversation summary. Populated in both modes.
+        end_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            Stateful mode only. The anchor message id the persisted COMPACTION is parented
+            on; pass as parent_message_id on the next agent:run to continue. Absent in
+            stateless mode (nothing is persisted).
+    DataAgentRunRequest:
+      allOf:
+        - $ref: '#/components/schemas/CommonAgentRequest'
+        - type: object
+          properties:
+            execution_trace:
+              $ref: '#/components/schemas/DataAgentRunRequestExecutionTrace'
+    DataAgentRunRequestExecutionTrace:
+      type: object
+      description: |
+        Configuration for execution tracing.
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: |
+            Whether execution tracing is enabled.
+      additionalProperties: true
+    ResponseMetadata:
+      type: object
+      description: |
+        Additional metadata associated with an agent response.
+        This object is intentionally flexible and may contain arbitrary JSON properties.
+      properties:
+        usage:
+          $ref: "#/components/schemas/UsageMetadata"
+        run_id:
+          type: string
+          description: The unique identifier for this Agent Run. Can be used to reconnect to the output stream.
+          example: "4264-83472"
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: The thread ID, if using a thread.
+          example: 4264
+        user_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: If using a Thread, this is the message ID of the user question sent in this request. The `assistant_message_id` is a child of this message.
+          example: 83472
+        assistant_message_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: If using a Thread, this is the message ID of this assistant response. Use this value as the `parent_message_id` in followup requests.
+          example: 83473
+      additionalProperties: true
+    UsageMetadata:
+      type: object
+      description: Usage information for this request.
+      properties:
+        tokens_consumed:
+          type: array
+          description: Token consumption details per model used in this request.
+          items:
+            $ref: "#/components/schemas/TokensConsumed"
+        limits:
+          x-snowflake-undocumented: true
+          type: array
+          description: Usage limits applicable to this request, if any.
+          items:
+            $ref: "#/components/schemas/UsageLimit"
+      additionalProperties: true
+    UsageLimit:
+      type: object
+      description: A usage limit that applies to this request.
+      required: [name, limit, usage]
+      properties:
+        name:
+          type: string
+          description: The name identifying this limit.
+          example: "user_daily_estimated_credits"
+        limit:
+          type: number
+          format: double
+          description: The configured limit value.
+        usage:
+          type: number
+          format: double
+          description: The current usage against this limit, including this request.
+      additionalProperties: true
+    TokensConsumed:
+      type: object
+      description: Token consumption for a specific model.
+      required: [model_name, input_tokens, output_tokens, context_window]
+      properties:
+        model_name:
+          type: string
+          description: Name of the model used.
+          example: "llama3.1-70b"
+        input_tokens:
+          $ref: "#/components/schemas/InputTokens"
+        output_tokens:
+          $ref: "#/components/schemas/OutputTokens"
+        context_window:
+          type: integer
+          format: int64
+          description: The model's context window size (in tokens).
+          example: 128000
+      additionalProperties: true
+    InputTokens:
+      type: object
+      description: Input token breakdown by cache usage.
+      required: [total, cache_read, cache_write, uncached]
+      properties:
+        total:
+          type: integer
+          format: int64
+          description: Total input tokens processed (including cached tokens).
+          example: 175
+        cache_read:
+          type: integer
+          format: int64
+          description: Input tokens read from cache.
+          example: 50
+        cache_write:
+          type: integer
+          format: int64
+          description: Input tokens written to cache.
+          example: 25
+        uncached:
+          type: integer
+          format: int64
+          description: Input tokens that were not cached.
+          example: 100
+      additionalProperties: true
+    OutputTokens:
+      type: object
+      description: Output token details.
+      required: [total]
+      properties:
+        total:
+          type: integer
+          format: int64
+          description: Total output tokens generated.
+          example: 75
+      additionalProperties: true

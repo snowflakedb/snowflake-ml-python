@@ -1,0 +1,275 @@
+openapi: 3.0.3
+info:
+  title: Cortex Agent API
+  description: OpenAPI 3.0 specification for the Cortex Agent API
+  version: 0.1.0
+  contact:
+    name: Snowflake, Inc.
+    url: https://snowflake.com
+    email: support@snowflake.com
+x-sf-custom-impl: true
+x-sf-api-maturity: PrPr
+paths:
+  /api/v2/cortex/agent/runs/{run_id}:
+    get:
+      x-sf-custom-impl: true
+      summary: Stream Agent Run
+      description: |
+        Stream an Agent Run.
+      operationId: streamAgentRun
+      tags:
+        - cortex-agent-runs
+      parameters:
+        - $ref: '#/components/parameters/run_id'
+        - $ref: '#/components/parameters/starting_after'
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+  /api/v2/cortex/agent/runs/{run_id}/cancel:
+    post:
+      x-sf-custom-impl: true
+      summary: Cancel Agent Run
+      description: |
+        Cancel an actively running Agent Run. Any partial output from the run will be saved
+        to the thread and billed accordingly.
+
+        Returns a `CancelAgentRunResponse` object. If partial output was saved to the thread,
+        `metadata.assistant_message_id` will be present and can be used as the `parent_message_id`
+        for follow-up requests to continue the conversation.
+
+        If the cancellation could not be confirmed in time (for example, because the run is being rescheduled
+        for execution on a separate node), this endpoint returns `202 Accepted` with a `message` and no `metadata`.
+        The run will be cancelled when it is picked up for processing. Follow the run stream (via GET /api/v2/cortex/agent/runs/{run_id})
+        or the thread for its final status. You may also retry the cancellation request, which is idempotent.
+
+        If the run has already completed or been cancelled for over 5 minutes, returns 409 Conflict.
+      operationId: cancelAgentRun
+      tags:
+        - cortex-agent-runs
+      parameters:
+        - $ref: '#/components/parameters/run_id'
+      responses:
+        '200':
+          description: Run successfully cancelled. Returns metadata about the cancelled run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelAgentRunResponse'
+        '202':
+          description: Cancellation requested but not yet confirmed. The run will be cancelled when it is picked up for processing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelAgentRunResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+  /api/v2/cortex/agent/runs/{run_id}/steer:
+    post:
+      x-sf-custom-impl: true
+      summary: Steer Agent Run
+      description: Add one user steering message to an active Agent Run.
+      operationId: steerAgentRun
+      tags:
+        - cortex-agent-runs
+      parameters:
+        - $ref: '#/components/parameters/run_id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SteerAgentRunRequest'
+      responses:
+        '200':
+          description: Steering message queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SteerAgentRunResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+  /api/v2/cortex/agent/runs/{run_id}/steer/{steer_id}:
+    delete:
+      x-sf-custom-impl: true
+      summary: Recall Agent Run Steering
+      description: Recall one pending steering message from an active Agent Run.
+      operationId: recallAgentRunSteer
+      tags:
+        - cortex-agent-runs
+      parameters:
+        - $ref: '#/components/parameters/run_id'
+        - $ref: '#/components/parameters/steer_id'
+      responses:
+        '200':
+          description: Steering recall resolved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallAgentRunSteerResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+components:
+  schemas:
+    CancelAgentRunResponse:
+      type: object
+      description: Response from an Agent Run cancellation request.
+      additionalProperties: true
+      properties:
+        metadata:
+          $ref: 'common-cortex-agent.yaml#/components/schemas/ResponseMetadata'
+        message:
+          type: string
+          description: Set when the cancellation is pending (202 Accepted).
+          example: Cancellation pending.
+    SteerAgentRunRequest:
+      type: object
+      description: One user message to inject into an active Agent Run.
+      required:
+        - client_message_id
+        - content
+      properties:
+        client_message_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          description: Client-generated stable identifier used for idempotency and recall.
+        content:
+          type: array
+          minItems: 1
+          description: User message content blocks.
+          items: {}
+    SteerAgentRunResponse:
+      type: object
+      required:
+        - client_message_id
+        - duplicate
+      properties:
+        client_message_id:
+          type: string
+        duplicate:
+          type: boolean
+    RecallAgentRunSteerResponse:
+      type: object
+      required:
+        - client_message_id
+        - outcome
+      properties:
+        client_message_id:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - recalled
+            - already_consumed
+            - already_recalled
+            - not_found
+  securitySchemes:
+    KeyPair:
+      $ref: 'common.yaml#/components/securitySchemes/KeyPair'
+    ExternalOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/ExternalOAuth'
+    SnowflakeOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/SnowflakeOAuth'
+    ProgrammaticAccessToken:
+      $ref: 'common.yaml#/components/securitySchemes/ProgrammaticAccessToken'
+  parameters:
+    run_id:
+      name: run_id
+      description: The Agent Run ID. Used to identify async runs. In the format {thread_id}-{user_message_id}.
+      required: true
+      in: 'path'
+      x-sf-path-param-non-identifier: true
+      schema:
+        type: string
+        x-sf-sql-identifier: false
+    steer_id:
+      name: steer_id
+      description: The client_message_id of the steering message to recall.
+      required: true
+      in: 'path'
+      x-sf-path-param-non-identifier: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: '^[A-Za-z0-9_-]{1,64}$'
+        x-sf-sql-identifier: false
+    starting_after:
+      name: starting_after
+      description: The sequence number offset to start streaming from (non-inclusive). If not provided the entire output will be streamed.
+      required: false
+      in: 'query'
+      schema:
+        type: integer
+security:
+  - KeyPair: []
+  - ExternalOAuth: []
+  - SnowflakeOAuth: []
+  - ProgrammaticAccessToken: []

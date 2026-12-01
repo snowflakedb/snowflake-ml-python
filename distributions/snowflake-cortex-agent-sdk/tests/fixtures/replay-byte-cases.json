@@ -1,0 +1,46 @@
+[
+  {
+    "name": "float",
+    "data": "{\"event\":\"response.text.delta\",\"text\":\"hello\",\"score\":1.0}",
+    "eventName": null,
+    "bytes": 58,
+    "text": "hello"
+  },
+  {
+    "name": "escaped",
+    "data": "{ \"event\": \"response.text.delta\", \"text\": \"\\u00e9\" }",
+    "eventName": null,
+    "bytes": 52,
+    "text": "é"
+  },
+  {
+    "name": "multiline",
+    "data": "{\n\"text\":\"é\",\"score\":1.0\n}",
+    "eventName": "response.text.delta",
+    "bytes": 46,
+    "text": "é"
+  },
+  {
+    "name": "header-only discriminator",
+    "data": "{}",
+    "eventName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "bytes": 1002,
+    "text": ""
+  },
+  {
+    "name": "default SSE discriminator",
+    "data": "{}",
+    "eventName": null,
+    "injectedName": "message",
+    "bytes": 9,
+    "text": ""
+  },
+  {
+    "name": "empty SSE event header",
+    "data": "{}",
+    "eventName": "",
+    "injectedName": "message",
+    "bytes": 9,
+    "text": ""
+  }
+]

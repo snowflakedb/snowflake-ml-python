@@ -501,6 +501,29 @@ class RedirectHfCacheToWritableDirTest(absltest.TestCase):
         self.assertEqual(os.environ["TRANSFORMERS_CACHE"], "/user/specified")
         self.assertEqual(os.environ["XDG_CACHE_HOME"], "/user/specified")
 
+    def test_get_shap_dependency_for_xgboost(self) -> None:
+        for xgboost_version, python_version, expected_requirement in [
+            ("2.1.4", "3.10", "shap>=0.46.0"),
+            ("3.0.5", "3.11", "shap>=0.46.0"),
+            ("3.1.0", "3.11", "shap>=0.50.0"),
+            ("3.2.0", "3.13", "shap>=0.50.0"),
+            ("3.2.0", "3.13t", "shap>=0.50.0"),
+        ]:
+            with self.subTest(xgboost_version=xgboost_version, python_version=python_version):
+                dependency = handlers_utils.get_shap_dependency_for_xgboost(xgboost_version, python_version)
+                self.assertEqual(dependency.requirement, expected_requirement)
+                self.assertEqual(dependency.pip_name, "shap")
+
+    def test_get_shap_dependency_for_xgboost_rejects_unsupported_python(self) -> None:
+        with self.assertRaises(ValueError) as context:
+            handlers_utils.get_shap_dependency_for_xgboost("3.1.0", "3.10")
+        self.assertEqual(
+            str(context.exception),
+            "Explainability for XGBoost 3.1.0 models requires shap>=0.50.0, which needs Python 3.11 or later, "
+            "but the model runtime is Python 3.10. Use a newer Python version, an XGBoost version below 3.1.0, "
+            "or set enable_explainability=False.",
+        )
+
 
 if __name__ == "__main__":
     absltest.main()

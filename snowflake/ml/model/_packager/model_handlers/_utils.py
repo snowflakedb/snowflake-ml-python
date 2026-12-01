@@ -10,9 +10,10 @@ from typing import Any, Callable, Iterable, Sequence, cast
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
+from packaging import version
 
 import snowflake.snowpark.dataframe as sp_df
-from snowflake.ml._internal import env
+from snowflake.ml._internal import env, env_utils
 from snowflake.ml._internal.utils import identifier
 from snowflake.ml.model import model_signature, type_hints as model_types
 from snowflake.ml.model._packager.model_env import model_env
@@ -336,6 +337,41 @@ def get_default_cuda_version() -> str:
 
         return torch.version.cuda or model_env.DEFAULT_CUDA_VERSION
     return model_env.DEFAULT_CUDA_VERSION
+
+
+_DEFAULT_SHAP_REQUIREMENT = "shap>=0.46.0"
+# XGBoost 3.1 stores one base_score per class for multi-class models, which shap can only read from 0.50.0 on.
+_XGBOOST_VERSION_NEEDING_NEWER_SHAP = version.parse("3.1.0")
+_NEWER_SHAP_REQUIREMENT = "shap>=0.50.0"
+# shap 0.50.0 dropped support for Python 3.10.
+_NEWER_SHAP_MIN_PYTHON = version.parse("3.11")
+
+
+def get_shap_dependency_for_xgboost(xgboost_version: str, python_version: str) -> model_env.ModelDependency:
+    """Build the shap dependency for a model that wraps an XGBoost model.
+
+    Args:
+        xgboost_version: Version of XGBoost the model was trained with.
+        python_version: Python runtime version the model will run on, such as "3.11" or "3.13t".
+
+    Returns:
+        The shap dependency to add to the model environment.
+
+    Raises:
+        ValueError: If the model needs a shap release that does not support the Python runtime version.
+    """
+    if version.parse(xgboost_version) < _XGBOOST_VERSION_NEEDING_NEWER_SHAP:
+        return model_env.ModelDependency(requirement=_DEFAULT_SHAP_REQUIREMENT, pip_name="shap")
+
+    runtime_version, _ = env_utils.parse_python_runtime_version(python_version)
+    if runtime_version < _NEWER_SHAP_MIN_PYTHON:
+        raise ValueError(
+            f"Explainability for XGBoost {xgboost_version} models requires {_NEWER_SHAP_REQUIREMENT}, which needs "
+            f"Python {_NEWER_SHAP_MIN_PYTHON} or later, but the model runtime is Python {python_version}. "
+            f"Use a newer Python version, an XGBoost version below {_XGBOOST_VERSION_NEEDING_NEWER_SHAP}, "
+            "or set enable_explainability=False."
+        )
+    return model_env.ModelDependency(requirement=_NEWER_SHAP_REQUIREMENT, pip_name="shap")
 
 
 def normalize_column_name(column_name: str) -> str:
