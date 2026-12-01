@@ -5,6 +5,9 @@ package(default_visibility = ["//visibility:public"])
 py_library(
     name = "model_extension_spec_schema",
     srcs = ["model_extension_spec_schema.py"],
+    deps = [
+        "//snowflake/ml/model:type_hints",
+    ],
 )
 
 py_library(

@@ -3,7 +3,7 @@
 import datetime
 import json
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pandas as pd
 from absl.testing import absltest
@@ -21,7 +21,10 @@ from snowflake.ml.feature_store.feature_view import (
     StorageFormat,
     _FeatureViewMetadata,
 )
-from snowflake.ml.feature_store.metadata_manager import StreamingMetadata
+from snowflake.ml.feature_store.metadata_manager import (
+    FeatureStoreMetadataManager,
+    StreamingMetadata,
+)
 from snowflake.ml.feature_store.stream_config import StreamConfig
 from snowflake.ml.feature_store.stream_source import StreamSource
 from snowflake.ml.feature_store.streaming_registration import (
@@ -1216,13 +1219,20 @@ class RunStreamingPostambleTest(absltest.TestCase):
         return session
 
     def _make_metadata_manager(self) -> MagicMock:
-        """Stub metadata manager whose ``table_path`` is a real string.
+        """Stub metadata manager that renders the finalizer's ``UPDATE`` with a real manager.
 
-        Without this, the finalizer's ``UPDATE <table>`` interpolates a
-        ``<MagicMock id=...>`` representation that produces invalid SQL.
+        Without this, the finalizer body embeds a ``<MagicMock id=...>``
+        representation in place of the ``UPDATE`` statement.
         """
+        real_manager = FeatureStoreMetadataManager(
+            session=MagicMock(),
+            database=SqlIdentifier("DB"),
+            schema=SqlIdentifier("SCH"),
+            fs_object_tag_path="DB.SCH.FS_TAG",
+            telemetry_stmp={},
+        )
         metadata_manager = MagicMock()
-        metadata_manager.table_path = self._METADATA_TABLE_PATH
+        metadata_manager.render_backfill_state_update_sql.side_effect = real_manager.render_backfill_state_update_sql
         return metadata_manager
 
     def test_postamble_creates_proc_then_task_graph_and_saves_metadata(self) -> None:
@@ -1455,6 +1465,113 @@ class RunStreamingPostambleTest(absltest.TestCase):
         self.assertEqual(saved_meta.backfill_state, "RUNNING")
 
         metadata_manager.sync_stream_source_ref_count.assert_called_once_with("TXN_EVENTS")
+
+    def _run_postamble_and_get_finalizer_sql(self, fv_name: str) -> tuple[MagicMock, str]:
+        """Run the postamble for a streaming FV named ``fv_name``, version ``v1``.
+
+        Returns:
+            The stub metadata manager and the finalizer task's ``CREATE`` statement.
+        """
+        backfill_df = _make_mock_backfill_df()
+        entity = _make_entity()
+        stream_config = StreamConfig(
+            stream_source="txn_events",
+            transformation_fn=_sample_transform,
+            backfill_df=backfill_df,
+        )
+        fv = FeatureView(
+            name=fv_name,
+            entities=[entity],
+            stream_config=stream_config,
+            timestamp_col="EVENT_TIME",
+            warehouse="my_wh",
+        )
+
+        session = self._make_session_with_udf_schema()
+        metadata_manager = self._make_metadata_manager()
+
+        from snowflake.ml.feature_store.streaming_registration import (
+            StreamingPreambleResult,
+        )
+
+        preamble = StreamingPreambleResult(
+            fq_udf_table="DB.SCH.UDF_TABLE",
+            fq_backfill_table="DB.SCH.UDF_TABLE$BACKFILL",
+            resolved_source_name="TXN_EVENTS",
+        )
+
+        feature_view_name = FeatureView._get_physical_name(SqlIdentifier(fv_name), FeatureViewVersion("v1"))
+
+        run_streaming_postamble(
+            session=session,
+            feature_view=fv,
+            version=FeatureViewVersion("v1"),
+            feature_view_name=feature_view_name,
+            preamble=preamble,
+            metadata_manager=metadata_manager,
+            default_warehouse=None,
+            get_fully_qualified_name_fn=self._fq,
+            telemetry_stmp={},
+        )
+
+        sql_calls = [str(c.args[0]) for c in session.sql.call_args_list]
+        finalize_sqls = [
+            sql
+            for sql in sql_calls
+            if sql.startswith("CREATE OR REPLACE TASK") and "$BACKFILL_FINALIZE" in sql.split("\n", 1)[0]
+        ]
+        self.assertLen(finalize_sqls, 1, "expected exactly one CREATE TASK for $BACKFILL_FINALIZE")
+        return metadata_manager, finalize_sqls[0]
+
+    def test_finalizer_updates_the_stream_config_row_the_postamble_saves(self) -> None:
+        """The finalizer's terminal-state ``UPDATE`` comes from the metadata manager, for the same name and version.
+
+        The finalizer runs server-side after the graph terminates, so the row it updates is fixed into the
+        task body at registration. The manager must render it with the same name and version arguments the
+        postamble saves the STREAM_CONFIG row under.
+        """
+        metadata_manager, finalize_sql = self._run_postamble_and_get_finalizer_sql("test_fv")
+
+        saved = metadata_manager.save_streaming_metadata.call_args.kwargs
+        self.assertEqual((saved["fv_name"], saved["version"]), ("TEST_FV", "v1"))
+        metadata_manager.render_backfill_state_update_sql.assert_called_once_with(
+            fv_name="TEST_FV",
+            version="v1",
+            new_state_sql_expr=ANY,
+        )
+        self.assertIn(
+            "UPDATE DB.SCH._FEATURE_STORE_METADATA\n"
+            "  SET METADATA = OBJECT_INSERT(METADATA, 'backfill_state', (\n"
+            "    SELECT CASE WHEN expected = succeeded AND expected > 0 THEN 'COMPLETED' ELSE 'FAILED' END\n"
+            "    FROM (\n"
+            "      SELECT\n"
+            "        COUNT(DISTINCT NAME) AS expected,\n"
+            "        COUNT(DISTINCT IFF(STATE = 'SUCCEEDED', NAME, NULL)) AS succeeded\n"
+            "      FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY(RESULT_LIMIT => 1000))\n"
+            "      WHERE (NAME = 'TEST_FV$v1$BACKFILL_ROOT' OR NAME LIKE 'TEST_FV$v1$BACKFILL_W%')\n"
+            "    )\n"
+            "  ), TRUE),\n"
+            "      UPDATED_AT = CURRENT_TIMESTAMP()\n"
+            "  WHERE OBJECT_TYPE = 'FEATURE_VIEW'\n"
+            "    AND OBJECT_NAME = 'TEST_FV'\n"
+            "    AND VERSION = 'v1'\n"
+            "    AND METADATA_TYPE = 'STREAM_CONFIG';",
+            finalize_sql,
+        )
+
+    def test_finalizer_keeps_quotes_on_a_quoted_name(self) -> None:
+        """For a quoted name, the finalizer's ``UPDATE`` matches the name with its double quotes.
+
+        Pins a bug: the row is saved without the quotes, so this ``UPDATE`` matches no row.
+        """
+        metadata_manager, finalize_sql = self._run_postamble_and_get_finalizer_sql('"MixedCase"')
+
+        metadata_manager.render_backfill_state_update_sql.assert_called_once_with(
+            fv_name='"MixedCase"',
+            version="v1",
+            new_state_sql_expr=ANY,
+        )
+        self.assertIn("    AND OBJECT_NAME = '\"MixedCase\"'\n", finalize_sql)
 
     def test_postamble_invokes_resource_callback_in_creation_order(self) -> None:
         """``on_resource_created`` fires once per backfill resource, in creation order.

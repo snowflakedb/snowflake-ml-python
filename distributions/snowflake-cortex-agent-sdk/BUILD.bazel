@@ -1,0 +1,38 @@
+load("//bazel:py_rules.bzl", "py_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# The `src` directory is the source root of this distribution. It is added to `sys.path` next to the repository
+# root, so `snowflake.cortex.agents` and snowflake-ml-python's `snowflake.ml` resolve from different trees through
+# the shared `snowflake` namespace. Never add `__init__.py` files at `snowflake/` or `snowflake/cortex/` here.
+py_library(
+    name = "agents",
+    srcs = glob(["src/snowflake/cortex/agents/**/*.py"]),
+    data = glob([
+        "src/snowflake/cortex/agents/**/*.pyi",
+        "src/snowflake/cortex/agents/**/py.typed",
+    ]),
+    imports = ["src"],
+)
+
+# Deprecated import alias for `snowflake.cortex.agents`.
+py_library(
+    name = "cortex_agent_sdk",
+    srcs = glob(["src/cortex_agent_sdk/**/*.py"]),
+    data = glob([
+        "src/cortex_agent_sdk/**/*.pyi",
+        "src/cortex_agent_sdk/**/py.typed",
+    ]),
+    imports = ["src"],
+    deps = [":agents"],
+)
+
+filegroup(
+    name = "release_scripts",
+    testonly = True,
+    srcs = [
+        "pyproject.toml",
+        "scripts/dispatch_docs.py",
+        "scripts/verify_release.py",
+    ],
+)

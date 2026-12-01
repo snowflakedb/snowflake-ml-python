@@ -506,6 +506,14 @@ py_test(
     ],
 )
 
+# The package initializer on its own, for tests that exercise how `snowflake.cortex` is shared with other distributions.
+filegroup(
+    name = "package_initializer",
+    testonly = True,
+    srcs = ["__init__.py"],
+    visibility = ["//distributions/snowflake-cortex-agent-sdk/tests:__pkg__"],
+)
+
 py_library(
     name = "init",
     srcs = [

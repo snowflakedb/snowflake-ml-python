@@ -1,0 +1,99 @@
+load("//bazel:py_rules.bzl", "py_test")
+
+package(default_visibility = ["//visibility:public"])
+
+py_test(
+    name = "argv_validation_test",
+    srcs = ["argv_validation_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "client_test",
+    srcs = ["client_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "max_subagent_depth_test",
+    srcs = ["max_subagent_depth_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "message_parser_test",
+    srcs = ["message_parser_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "sandbox_options_test",
+    srcs = ["sandbox_options_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "stdin_frame_pin_test",
+    srcs = ["stdin_frame_pin_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "transport_test",
+    srcs = ["transport_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)
+
+py_test(
+    name = "types_test",
+    srcs = ["types_test.py"],
+    tags = [
+        "feature:cortex",
+        "short_regress",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)

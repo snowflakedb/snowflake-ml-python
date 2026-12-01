@@ -1,0 +1,706 @@
+openapi: 3.0.3
+info:
+  title: Cortex Data Agent API
+  description: OpenAPI 3.0 specification for the Cortex Data Agent API
+  version: 0.1.0
+  contact:
+    name: Snowflake, Inc.
+    url: https://snowflake.com
+    email: support@snowflake.com
+x-sf-api-maturity: PrPr
+paths:
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:run:
+    post:
+      x-sf-custom-impl: true
+      summary: Send a Cortex Data Agent Run Request.
+      description: |
+        Send a Cortex Data Agent Run Request to get results.
+      operationId: dataAgentRun
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common-cortex-agent.yaml#/components/schemas/DataAgentRunRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}/versions/{version}:run:
+    post:
+      x-sf-custom-impl: true
+      summary: Run a specific version of a Cortex Data Agent.
+      description: |
+        Send a Cortex Data Agent Run Request using a specific version.
+        The version can be a version name (e.g., VERSION$1), a user-defined alias,
+        or a system shortcut (FIRST, LAST, DEFAULT, LIVE).
+      operationId: dataAgentVersionRun
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+        - name: version
+          in: path
+          required: true
+          schema:
+            $ref: 'common.yaml#/components/schemas/Identifier'
+          description: Version name, alias, or shortcut (FIRST, LAST, DEFAULT, LIVE)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common-cortex-agent.yaml#/components/schemas/DataAgentRunRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/databases/{database}/schemas/{schema}/agents:
+    post:
+      x-sf-custom-impl: true
+      summary: Create Cortex Agent.
+      description: |
+        Create Cortex Agent with attributes and specification.
+      operationId: createCortexAgent
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/createMode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CortexAgentCreateRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+    get:
+      operationId: listCortexAgents
+      summary: list Cortex Agents
+      description: Lists the cortex agents under the database and schema.
+      tags:
+        - cortex-data-agent
+      x-sf-sql-template-handlebars: >-
+        SHOW AS RESOURCE AGENTS
+        {{#exists like}} LIKE {{{single_quote_string like}}} {{/exists}}
+        IN SCHEMA {{{database}}}.{{{schema}}}
+        {{#exists showLimit}}
+        LIMIT {{{showLimit}}} {{#if fromName}} FROM {{{single_quote_string fromName}}} {{/if}}
+        {{/exists}}
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/like'
+        - $ref: 'common.yaml#/components/parameters/fromName'
+        - $ref: 'common.yaml#/components/parameters/showLimit'
+      responses:
+        '200':
+          description: successful
+          headers:
+            X-Snowflake-Request-ID:
+              $ref: 'common.yaml#/components/headers/X-Snowflake-Request-ID'
+            Link:
+              $ref: 'common.yaml#/components/headers/Link'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShowAsResourceAgentResponse'
+        '202':
+          $ref: 'common.yaml#/components/responses/202SuccessAcceptedResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '410':
+          $ref: 'common.yaml#/components/responses/410Gone'
+        '429':
+          $ref: 'common.yaml#/components/responses/429LimitExceeded'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:
+    put:
+      x-sf-custom-impl: true
+      summary: Update Cortex Agent Specification.
+      description: |
+        Update the attributes and specs of a Cortex Agent.
+      operationId: updateCortexAgent
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CortexAgentUpdateRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+    get:
+      operationId: describeCortexAgent
+      summary: Describe a Cortex Agent
+      description: Describe a Cortex Agent.
+      tags:
+        - cortex-data-agent
+      x-sf-sql-template-handlebars: >-
+        DESC AS RESOURCE AGENT {{{database}}}.{{{schema}}}.{{{name}}}
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+      responses:
+        '200':
+          description: successful
+          headers:
+            X-Snowflake-Request-ID:
+              $ref: 'common.yaml#/components/headers/X-Snowflake-Request-ID'
+            Link:
+              $ref: 'common.yaml#/components/headers/Link'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DescribeAsResourceAgentResponse'
+        '202':
+          $ref: 'common.yaml#/components/responses/202SuccessAcceptedResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '410':
+          $ref: 'common.yaml#/components/responses/410Gone'
+        '429':
+          $ref: 'common.yaml#/components/responses/429LimitExceeded'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+    delete:
+      operationId: deleteCortexAgent
+      summary: Delete a Cortex Agent
+      description: Delete a cortex agent with the given name. If ifExists is used, the operation will
+        succeed even if the object does not exist. Otherwise, there will be a failure
+        if the drop is unsuccessful.
+      tags:
+        - cortex-data-agent
+      x-sf-sql-template-handlebars: >-
+        DROP AGENT {{#if ifExists}} IF EXISTS {{/if}}
+          {{{database}}}.{{{schema}}}.{{{name}}}
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+        - $ref: 'common.yaml#/components/parameters/ifExists'
+      responses:
+        '200':
+          $ref: 'common.yaml#/components/responses/200SuccessResponse'
+        '202':
+          $ref: 'common.yaml#/components/responses/202SuccessAcceptedResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '408':
+          $ref: 'common.yaml#/components/responses/408RequestTimeout'
+        '409':
+          $ref: 'common.yaml#/components/responses/409Conflict'
+        '410':
+          $ref: 'common.yaml#/components/responses/410Gone'
+        '429':
+          $ref: 'common.yaml#/components/responses/429LimitExceeded'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:feedback:
+    summary: Create a feedback event for a Cortex Agent response.
+    description: |
+      Create a feedback event for a Cortex Agent response.
+    post:
+      x-sf-custom-impl: true
+      operationId: sendFeedback
+      tags:
+        - cortex-data-agent
+      description: Send a user feedback of Cortex Agent response
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendFeedbackRequest"
+      responses:
+        '200':
+          $ref: 'common.yaml#/components/responses/200SuccessResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '405':
+          $ref: 'common.yaml#/components/responses/405MethodNotAllowed'
+        '429':
+          $ref: 'common.yaml#/components/responses/429LimitExceeded'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+        '503':
+          $ref: 'common.yaml#/components/responses/503ServiceUnavailable'
+        '504':
+          $ref: 'common.yaml#/components/responses/504GatewayTimeout'
+
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:startSandbox:
+    post:
+      x-sf-custom-impl: true
+      summary: Start the sandbox for a data agent and thread.
+      description: |
+        Fire-and-forget endpoint that starts a sandbox for the given data agent
+        and thread. GS dispatches the sandbox start asynchronously and returns 202 immediately.
+        Callers must not depend on the sandbox being ready before the response returns.
+      operationId: startSandbox
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartSandboxRequest'
+      responses:
+        '202':
+          description: Sandbox start initiated. The sandbox may not be ready yet.
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+
+  /api/v2/databases/{database}/schemas/{schema}/agents/{name}:prepare:
+    post:
+      x-sf-custom-impl: true
+      summary: Pre-warm resources for an upcoming agent run.
+      description: |
+        Fire-and-forget endpoint that pre-warms resources ahead of an upcoming agent:run for the
+        given agent and user. Takes the same request body as agent:run, so callers can send
+        :prepare whatever they are about to send :run. GS dispatches the prepare operation
+        asynchronously and returns 202 immediately. Callers must not depend on resources being
+        ready before the response returns.
+      operationId: prepare
+      tags:
+        - cortex-data-agent
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/database'
+        - $ref: 'common.yaml#/components/parameters/schema'
+        - $ref: 'common.yaml#/components/parameters/name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common-cortex-agent.yaml#/components/schemas/DataAgentRunRequest'
+      responses:
+        '202':
+          description: Prepare operation initiated. Resources may not be ready yet.
+        '400':
+          $ref: 'common.yaml#/components/responses/400BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/401Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/403Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/404NotFound'
+        '500':
+          $ref: 'common.yaml#/components/responses/500InternalServerError'
+
+components:
+  schemas:
+    AgentProfile:
+      type: object
+      description: |
+        The profile information for a Data Cortex agent.
+      properties:
+        display_name:
+          type: string
+          description: |
+            Display name for the agent.
+        avatar:
+          type: string
+          description: |
+            Avatar image for the agent.
+        color:
+          type: string
+          description: |
+            Color theme for the agent.
+
+    CortexAgentUpdateRequest:
+      type: object
+      description: |
+        The request object for updating a Cortex agent's attributes and specification.
+      properties:
+        comment:
+          type: string
+          description: |
+            Comment about the agent.
+        profile:
+          $ref: '#/components/schemas/AgentProfile'
+        experimental:
+          description: reserved
+          type: object
+        models:
+          $ref: 'common-cortex-tool.yaml#/components/schemas/AgentModels'
+        orchestration:
+          $ref: 'common-cortex-tool.yaml#/components/schemas/AgentOrchestration'
+        instructions:
+          $ref: 'common-cortex-tool.yaml#/components/schemas/AgentInstructions'
+        tools:
+          type: array
+          description: |
+            List of tools available for the agent to use.
+            Tools may have a corresponding configuration in tool_resources.
+          items:
+            $ref: 'common-cortex-tool.yaml#/components/schemas/Tool'
+        skills:
+          type: array
+          description: |
+            List of skills available for the agent to use.
+            Skills provide specialized capabilities from external sources.
+          items:
+            $ref: 'common-cortex-tool.yaml#/components/schemas/SkillWrapper'
+        mcp_servers:
+          type: array
+          description: |
+            List of MCP servers available for the agent to use.
+            Used when mcp_config.selection is "specified" (the default).
+          items:
+            $ref: 'common-cortex-tool.yaml#/components/schemas/McpServerWrapper'
+        mcp_config:
+          $ref: 'common-cortex-tool.yaml#/components/schemas/McpConfig'
+        tool_resources:
+          #SNOW-2110166: we cannot reuse the 'common-cortex-tool.yaml#/components/schemas/ToolResources' as its behavior is different from other opaque fields
+          type: object
+          description: |
+            Configuration for each tool referenced in the tools array.
+            Keys must match the name field of tools.
+
+    CortexAgentCreateRequest:
+      type: object
+      description: |
+        The request object for creating a Cortex agent's attributes and specification.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: |
+            Name of the agent
+      allOf:
+      - $ref: '#/components/schemas/CortexAgentUpdateRequest'
+
+    CortexAgentCore:
+      type: object
+      description: |
+        The core fields of the Cortex Agents.
+      properties:
+        name:
+          type: string
+          description: Name of the agent.
+        database_name:
+          type: string
+          description: Name of the database that contains the agent.
+        schema_name:
+          type: string
+          description: Name of the schema that contains the agent.
+        owner:
+          type: string
+          description: Owner of the agent.
+        created_on:
+          type: string
+          format: date-time
+          description: Timestamp when the agent was created.
+
+    ShowAsResourceAgentResponse:
+      type: object
+      description: |
+        The response object returned when showing Cortex Agents As Resource.
+      allOf:
+        - $ref: '#/components/schemas/CortexAgentCore'
+      properties:
+        comment:
+          type: string
+          nullable: true
+          description: Optional comment associated with the agent.
+        profile:
+          $ref: '#/components/schemas/AgentProfile'
+
+
+    DescribeAsResourceAgentResponse:
+      type: object
+      description: |
+        The response object returned when describing Cortex Agents As Resource.
+      allOf:
+        - $ref: '#/components/schemas/CortexAgentCore'
+      properties:
+        agent_spec:
+          type: string
+          description: The Specifications of the agent
+
+    StartSandboxRequest:
+      type: object
+      required:
+        - thread_id
+      description: |
+        Request body for the startSandbox endpoint. Identifies the thread whose
+        sandbox should be started. The agent FQN is taken from the URL path.
+      properties:
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            The thread to start the sandbox for. The caller must call
+            createThread() before startSandbox() so the thread exists when GS
+            validates ownership.
+
+    SendFeedbackRequest:
+      type: object
+      description: The request object for sending user feedback on Cortex Agent responses
+      properties:
+        request_id:
+          type: string
+          description: Message id associated with the feedback
+        orig_request_id:
+          type: string
+          description: Request id for the message associated with the feedback
+        positive:
+          type: boolean
+          description: Whether the response was good (true) or bad (false)
+        feedback_message:
+          type: string
+          description: The text for the detailed feedback message
+        categories:
+          type: array
+          description: |
+            List of categories for the feedback.
+            Each category is a string that represents a specific category of feedback.
+          items:
+            type:
+              string
+        thread_id:
+          type: integer
+          format: int64
+          x-typescript-int64-as-string: true
+          description: |
+            The id of the thread.
+    AsyncAgentResponse:
+      type: object
+      description: Response payload when running on background mode with streaming disabled.
+      properties:
+        status:
+          type: string
+          description: The Agent Run execution status
+        metadata:
+          $ref: 'common-cortex-agent.yaml#/components/schemas/ResponseMetadata'
+    AgentResponse:
+      type: object
+      description: |
+        Non-streaming response payload for an agent run request, with background mode disabled.
+      required:
+        - role
+        - content
+        - metadata
+      additionalProperties: true
+      properties:
+        role:
+          type: string
+          description: The role for the message. Always `assistant` in the API response.
+          enum:
+            - assistant
+          example: assistant
+        content:
+          type: array
+          description: The content generated by the agent.
+          items:
+            $ref: 'cortexagent-events.bundled.yaml#/components/schemas/MessageContentItem'
+        metadata:
+          $ref: 'common-cortex-agent.yaml#/components/schemas/ResponseMetadata'
+  securitySchemes:
+    KeyPair:
+      $ref: 'common.yaml#/components/securitySchemes/KeyPair'
+    ExternalOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/ExternalOAuth'
+    SnowflakeOAuth:
+      $ref: 'common.yaml#/components/securitySchemes/SnowflakeOAuth'
+    ProgrammaticAccessToken:
+      $ref: 'common.yaml#/components/securitySchemes/ProgrammaticAccessToken'
+
+security:
+  - KeyPair: []
+  - ExternalOAuth: []
+  - SnowflakeOAuth: []
+  - ProgrammaticAccessToken: []

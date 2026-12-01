@@ -76,9 +76,10 @@ class ModelPackager:
             options=options,
             include_internal_option_keys=True,
         )
+        blob_name = model_meta.resolve_primary_blob_name(name)
         with model_meta.create_model_metadata(
             model_dir_path=self.local_dir_path,
-            name=name,
+            name=blob_name,
             model_type=handler.HANDLER_TYPE,
             metadata=metadata,
             code_paths=code_paths,
@@ -94,11 +95,12 @@ class ModelPackager:
             target_platforms=target_platforms,
             **options,
         ) as meta:
+            meta.logged_model_name = name
             model_blobs_path = os.path.join(self.local_dir_path, ModelPackager.MODEL_BLOBS_DIR)
             os.makedirs(model_blobs_path, exist_ok=True)
             model = handler.cast_model(model)
             handler.save_model(
-                name=name,
+                name=blob_name,
                 model=model,
                 model_meta=meta,
                 model_blobs_dir_path=model_blobs_path,

@@ -1,0 +1,133 @@
+[
+  { "url": "https://:443", "allowed": false },
+  { "url": "https://%20example.com", "allowed": false },
+  { "url": "https://%65xample.com", "allowed": false },
+  {
+    "url": "https://example.com",
+    "allowed": true
+  },
+  {
+    "url": "https://example.com:8443/api",
+    "allowed": true
+  },
+  {
+    "url": "HTTPS://example.com",
+    "allowed": true
+  },
+  {
+    "url": "http://localhost:8080",
+    "allowed": true
+  },
+  {
+    "url": "http://LOCALHOST:8080",
+    "allowed": true
+  },
+  {
+    "url": "http://127.0.0.1:8080",
+    "allowed": true
+  },
+  {
+    "url": "http://[::1]:8080",
+    "allowed": true
+  },
+  {
+    "url": "http://example.com",
+    "allowed": false
+  },
+  {
+    "url": "http://10.0.0.5",
+    "allowed": false
+  },
+  {
+    "url": "http://service.local",
+    "allowed": false
+  },
+  {
+    "url": "http://localhost.example.com",
+    "allowed": false
+  },
+  {
+    "url": "http://127.0.0.1.example.com",
+    "allowed": false
+  },
+  {
+    "url": "http://localhost.",
+    "allowed": false
+  },
+  {
+    "url": "http://127.1",
+    "allowed": false
+  },
+  {
+    "url": "http://2130706433",
+    "allowed": false
+  },
+  {
+    "url": "http://0x7f000001",
+    "allowed": false
+  },
+  {
+    "url": "http://0177.0.0.1",
+    "allowed": false
+  },
+  {
+    "url": "http://[::ffff:127.0.0.1]",
+    "allowed": false
+  },
+  {
+    "url": "http://[::0001]",
+    "allowed": false
+  },
+  {
+    "url": "http://user:fake-password@localhost",
+    "allowed": false
+  },
+  {
+    "url": "https://user:fake-password@example.com",
+    "allowed": false
+  },
+  {
+    "url": "https://@example.com",
+    "allowed": false
+  },
+  {
+    "url": "//example.com",
+    "allowed": false
+  },
+  {
+    "url": "example.com",
+    "allowed": false
+  },
+  {
+    "url": "ftp://example.com",
+    "allowed": false
+  },
+  {
+    "url": "https:///example.com",
+    "allowed": false
+  },
+  {
+    "url": "https://",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com:bad",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com:65536",
+    "allowed": false
+  },
+  {
+    "url": " https://example.com",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com\n",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com\\@localhost",
+    "allowed": false
+  }
+]

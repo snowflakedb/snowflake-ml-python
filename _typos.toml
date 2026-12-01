@@ -9,6 +9,7 @@ NDFrame = "NDFrame"
 RSOis = "RSOis"
 
 [default.extend-words]
+Hel = "Hel"
 MAPE = "MAPE"
 WRONLY = "WRONLY"
 fpr = "fpr"

@@ -1,0 +1,16 @@
+load("//bazel:py_rules.bzl", "py_test")
+
+package(default_visibility = ["//visibility:public"])
+
+# Needs a live Snowflake account and a Cortex Code orchestrator, and skips itself unless COCO_E2E_MODE=live.
+py_test(
+    name = "runs_steering_test",
+    srcs = ["runs_steering_test.py"],
+    tags = [
+        "feature:cortex",
+        "manual",
+    ],
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk/tests:cortex_agent_test_support",
+    ],
+)

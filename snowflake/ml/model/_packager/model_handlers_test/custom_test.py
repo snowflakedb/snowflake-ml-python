@@ -2,14 +2,17 @@ import asyncio
 import os
 import tempfile
 import warnings
+from unittest import mock
 
 import numpy as np
 import pandas as pd
+import yaml
 from absl.testing import absltest
 
+from snowflake.ml._internal import platform_capabilities
 from snowflake.ml.model import custom_model, model_signature, type_hints as model_types
 from snowflake.ml.model._packager import model_packager
-from snowflake.ml.model._packager.model_meta import model_meta_schema
+from snowflake.ml.model._packager.model_meta import model_meta, model_meta_schema
 
 
 class DemoModel(custom_model.CustomModel):
@@ -75,6 +78,24 @@ class ComposeModel(custom_model.CustomModel):
     def predict(self, input: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame(
             (self.context.model_ref("m1").predict(input)["c1"] + self.context.model_ref("m2").predict(input)["output"])
+            / 2,
+            columns=["output"],
+        )
+
+
+class SortsBeforePrimaryComposeModel(custom_model.CustomModel):
+    """Composes sub-models whose names sort before the fixed primary blob name."""
+
+    def __init__(self, context: custom_model.ModelContext) -> None:
+        super().__init__(context)
+
+    @custom_model.inference_api
+    def predict(self, input: pd.DataFrame) -> pd.DataFrame:
+        return pd.DataFrame(
+            (
+                self.context.model_ref("A_FIRST").predict(input)["c1"]
+                + self.context.model_ref("B_SECOND").predict(input)["output"]
+            )
             / 2,
             columns=["output"],
         )
@@ -196,6 +217,126 @@ class CustomHandlerTest(absltest.TestCase):
                 res = pk.model.predict(d)
                 np.testing.assert_allclose(res["output"], pd.Series(np.array([94, 97])))
                 self.assertEqual(s, pk.meta.signatures)
+
+    @mock.patch.object(model_meta, "_is_client_model_spec_v2_write_enabled", autospec=True, return_value=True)
+    def test_v2_primary_model_is_written_under_fixed_blob_name(self, _: mock.Mock) -> None:
+        d = pd.DataFrame(np.array([[1, 2, 3], [4, 2, 5]]), columns=["c1", "c2", "c3"])
+        compose_model = SortsBeforePrimaryComposeModel(
+            custom_model.ModelContext(
+                models={
+                    "A_FIRST": AnotherDemoModel(custom_model.ModelContext()),
+                    "B_SECOND": DemoModel(custom_model.ModelContext()),
+                }
+            )
+        )
+        expected = compose_model.predict(d)
+        signatures = {"predict": model_signature.infer_signature(d, expected)}
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            platform_capabilities.PlatformCapabilities.mock_features(
+                {platform_capabilities.ENABLE_PIP_ONLY_PACKAGING: False}
+            ),
+        ):
+            model_dir = os.path.join(tmpdir, "model1")
+            model_packager.ModelPackager(model_dir).save(
+                name="model1",
+                model=compose_model,
+                signatures=signatures,
+                options=model_types.CustomModelSaveOption(),
+            )
+
+            primary_name = model_meta_schema.PRIMARY_MODEL_BLOB_NAME
+            self.assertEqual(
+                set(os.listdir(os.path.join(model_dir, model_packager.ModelPackager.MODEL_BLOBS_DIR))),
+                {"A_FIRST", "B_SECOND", primary_name},
+            )
+            with open(os.path.join(model_dir, model_meta.MODEL_METADATA_FILE), encoding="utf-8") as spec_file:
+                spec = yaml.safe_load(spec_file)
+            self.assertNotIn("name", spec["model"])
+            blob_names = list(spec["model"]["details"]["models"])
+            self.assertEqual(set(blob_names), {"A_FIRST", "B_SECOND", primary_name})
+            # Keys are written in sorted order, so a sub-model comes first and the primary is found by name.
+            self.assertEqual(blob_names[0], "A_FIRST")
+
+            loaded = model_packager.ModelPackager(model_dir)
+            loaded.load()
+            assert isinstance(loaded.model, SortsBeforePrimaryComposeModel)
+            assert loaded.meta
+            self.assertEqual(loaded.meta.name, primary_name)
+            np.testing.assert_allclose(loaded.model.predict(d), expected)
+
+    @mock.patch.object(model_meta, "_is_client_model_spec_v2_write_enabled", autospec=True, return_value=False)
+    def test_legacy_primary_model_keeps_logged_name(self, _: mock.Mock) -> None:
+        d = pd.DataFrame(np.array([[1, 2, 3], [4, 2, 5]]), columns=["c1", "c2", "c3"])
+        compose_model = SortsBeforePrimaryComposeModel(
+            custom_model.ModelContext(
+                models={
+                    "A_FIRST": AnotherDemoModel(custom_model.ModelContext()),
+                    "B_SECOND": DemoModel(custom_model.ModelContext()),
+                }
+            )
+        )
+        expected = compose_model.predict(d)
+        signatures = {"predict": model_signature.infer_signature(d, expected)}
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            platform_capabilities.PlatformCapabilities.mock_features(
+                {platform_capabilities.ENABLE_PIP_ONLY_PACKAGING: False}
+            ),
+        ):
+            model_dir = os.path.join(tmpdir, "model1")
+            model_packager.ModelPackager(model_dir).save(
+                name="model1",
+                model=compose_model,
+                signatures=signatures,
+                options=model_types.CustomModelSaveOption(),
+            )
+
+            self.assertEqual(
+                set(os.listdir(os.path.join(model_dir, model_packager.ModelPackager.MODEL_BLOBS_DIR))),
+                {"A_FIRST", "B_SECOND", "model1"},
+            )
+            with open(os.path.join(model_dir, model_meta.MODEL_METADATA_FILE), encoding="utf-8") as spec_file:
+                spec = yaml.safe_load(spec_file)
+            self.assertEqual(spec["name"], "model1")
+            self.assertIn("model1", spec["models"])
+            self.assertNotIn(model_meta_schema.PRIMARY_MODEL_BLOB_NAME, spec["models"])
+
+            loaded = model_packager.ModelPackager(model_dir)
+            loaded.load()
+            assert loaded.meta
+            self.assertEqual(loaded.meta.name, "model1")
+
+    @mock.patch.object(model_meta, "_is_client_model_spec_v2_write_enabled", autospec=True, return_value=True)
+    def test_v2_rejects_sub_model_named_like_primary_blob(self, _: mock.Mock) -> None:
+        d = pd.DataFrame(np.array([[1, 2, 3], [4, 2, 5]]), columns=["c1", "c2", "c3"])
+        reserved_name = model_meta_schema.PRIMARY_MODEL_BLOB_NAME
+        compose_model = ComposeModel(
+            custom_model.ModelContext(
+                models={
+                    "m1": AnotherDemoModel(custom_model.ModelContext()),
+                    "m2": DemoModel(custom_model.ModelContext()),
+                    reserved_name: DemoModel(custom_model.ModelContext()),
+                }
+            )
+        )
+        signatures = {"predict": model_signature.infer_signature(d, compose_model.predict(d))}
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            platform_capabilities.PlatformCapabilities.mock_features(
+                {platform_capabilities.ENABLE_PIP_ONLY_PACKAGING: False}
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, "reserved for the primary model"):
+                model_packager.ModelPackager(os.path.join(tmpdir, "model1")).save(
+                    name="model1",
+                    model=compose_model,
+                    signatures=signatures,
+                    options=model_types.CustomModelSaveOption(),
+                )
 
     def test_model_composition(self) -> None:
         arr = np.array([[1, 2, 3], [4, 2, 5]])

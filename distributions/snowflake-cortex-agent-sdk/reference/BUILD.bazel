@@ -1,0 +1,25 @@
+load("//third_party/rules_sphinx:defs.bzl", "sphinx_docs")
+
+filegroup(
+    name = "source",
+    srcs = glob(["*.rst"]),
+)
+
+# The API reference for the `snowflake-cortex-agent-sdk` package, published separately from the snowflake-ml-python
+# reference. It depends only on this distribution, so it documents exactly what the SDK wheel ships and imports
+# `snowflake.cortex` as a plain namespace, without snowflake-ml-python's initializer.
+#
+# Builds `bazel-bin/distributions/snowflake-cortex-agent-sdk/reference/html`.
+sphinx_docs(
+    name = "docs",
+    srcs = [":source"],
+    conf = "sphinxconf",
+    nitpicky = False,
+    separate_doctrees = True,
+    visibility = ["//visibility:public"],
+    warnings_as_errors = True,
+    deps = [
+        "//distributions/snowflake-cortex-agent-sdk:agents",
+        "//distributions/snowflake-cortex-agent-sdk:cortex_agent_sdk",
+    ],
+)

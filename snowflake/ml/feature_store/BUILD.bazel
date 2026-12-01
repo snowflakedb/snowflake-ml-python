@@ -203,6 +203,17 @@ py_test(
     ],
 )
 
+# Depends on fs_pkg so that it scans the sources the wheel ships.
+py_test(
+    name = "metadata_access_lint_test",
+    srcs = ["metadata_access_lint_test.py"],
+    tags = [
+        "feature:feature_store",
+        "short_regress",
+    ],
+    deps = [":fs_pkg"],
+)
+
 py_test(
     name = "feature_store_source_refs_autostamp_test",
     srcs = ["feature_store_source_refs_autostamp_test.py"],

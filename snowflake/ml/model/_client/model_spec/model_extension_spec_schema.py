@@ -4,6 +4,8 @@ from typing import Any, TypedDict
 
 from typing_extensions import Required
 
+from snowflake.ml.model import type_hints
+
 
 class ModelBlobArtifactSpec(TypedDict, total=False):
     """An entry in ``model.details.models.*.artifacts``."""
@@ -22,7 +24,7 @@ class ModelBlobExplainabilitySpec(TypedDict, total=False):
 class ModelBlobSpec(TypedDict, total=False):
     """A model artifact entry in ``model.details.models``."""
 
-    model_type: str
+    model_type: Required[type_hints.SupportedModelHandlerType]
     path: str
     handler_version: str
     artifacts: dict[str, ModelBlobArtifactSpec]
@@ -47,8 +49,6 @@ class ModelClientSpec(TypedDict, total=False):
 class ModelSectionSpec(TypedDict, total=False):
     """The model section of a version 2.0 specification."""
 
-    # TODO(SNOW-4243898): Require model.name once stored specifications include it.
-    name: str
     type: Required[str]
     framework: str
     client: ModelClientSpec

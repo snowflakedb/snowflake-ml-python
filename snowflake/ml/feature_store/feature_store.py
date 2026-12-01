@@ -79,8 +79,6 @@ from snowflake.ml.feature_store.metadata_manager import (
     FeatureStoreMetadataManager,
     FeatureViewMetadataConfig,
     FvSourceRefsMetadata,
-    MetadataObjectType,
-    MetadataType,
     RealtimeConfigMetadata,
 )
 from snowflake.ml.feature_store.spec import (
@@ -3711,19 +3709,7 @@ class FeatureStore:
             return self._session.create_dataframe([], schema=_LIST_STREAM_SOURCE_SCHEMA)
 
         try:
-            return self._session.sql(
-                f"""
-                    SELECT
-                        METADATA:name::VARCHAR AS "NAME",
-                        METADATA:schema::VARCHAR AS "SCHEMA",
-                        METADATA:desc::VARCHAR AS "DESC",
-                        METADATA:owner::VARCHAR AS "OWNER"
-                    FROM {self._metadata_manager.table_path}
-                    WHERE OBJECT_TYPE = '{MetadataObjectType.STREAM_SOURCE.value}'
-                    AND METADATA_TYPE = '{MetadataType.STREAM_SOURCE_CONFIG.value}'
-                    ORDER BY "NAME"
-                    """
-            )
+            return self._metadata_manager.list_stream_sources_dataframe()
         except Exception as e:
             raise snowml_exceptions.SnowflakeMLException(
                 error_code=error_codes.INTERNAL_SNOWPARK_ERROR,

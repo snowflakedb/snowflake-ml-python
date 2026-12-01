@@ -1,0 +1,441 @@
+[
+  {
+    "name": "string",
+    "input": "hi",
+    "canonical": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "text",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    },
+    "canonical": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "metadata stripped",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      "uuid": "id",
+      "session_id": "caller",
+      "parent_tool_use_id": "parent",
+      "isSynthetic": true,
+      "tool_use_result": {
+        "arbitrary": 123
+      }
+    },
+    "canonical": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "content 3",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": []
+      }
+    },
+    "canonical": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": []
+      }
+    }
+  },
+  {
+    "name": "content 4",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": "done"
+          }
+        ]
+      }
+    },
+    "canonical": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": "done"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "content 5",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": [
+              {
+                "type": "text",
+                "text": "done"
+              }
+            ],
+            "is_error": false
+          }
+        ]
+      }
+    },
+    "canonical": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": [
+              {
+                "type": "text",
+                "text": "done"
+              }
+            ],
+            "is_error": false
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unknown envelope",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      "extra": "diagnostic"
+    },
+    "reject": true
+  },
+  {
+    "name": "non user",
+    "input": {
+      "type": "assistant",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid uuid",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      "uuid": 123
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid parent",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      "parent_tool_use_id": false
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid synthetic",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      "isSynthetic": "true"
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid session",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ]
+      },
+      "session_id": null
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 12",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": "hi"
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 13",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": 123
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 14",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi",
+            "extra": 1
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 15",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "image",
+            "data": "x"
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 16",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": 1,
+            "content": "ok"
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 17",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": true
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 18",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": "ok",
+            "is_error": 1
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "invalid content 19",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "id",
+            "content": [
+              {
+                "type": "text",
+                "text": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "unknown message field",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hi"
+          }
+        ],
+        "extra": 1
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "wrong role",
+    "input": {
+      "type": "user",
+      "message": {
+        "role": "assistant",
+        "content": []
+      }
+    },
+    "reject": true
+  },
+  {
+    "name": "missing message",
+    "input": {
+      "type": "user"
+    },
+    "reject": true
+  },
+  {
+    "name": "null",
+    "input": null,
+    "reject": true
+  }
+]

@@ -625,7 +625,7 @@ def run_streaming_postamble(
         backfill_start_time=stream_config.backfill_start_time,
         get_fully_qualified_name_fn=get_fully_qualified_name_fn,
         telemetry_stmp=telemetry_stmp,
-        metadata_table_path=metadata_manager.table_path,
+        metadata_manager=metadata_manager,
         fv_metadata_name=fv_name_str,
         fv_metadata_version=version_str,
         on_resource_created=on_resource_created,
@@ -921,42 +921,6 @@ def _create_backfill_proc(
     return fq_proc
 
 
-def _render_backfill_state_update_sql(
-    *,
-    metadata_table_path: str,
-    fv_name: str,
-    version: str,
-    new_state_sql_expr: str,
-) -> str:
-    """Render an ``UPDATE`` that flips ``backfill_state`` in the FV's STREAM_CONFIG row.
-
-    Uses ``OBJECT_INSERT(... TRUE)`` to set-or-replace the single key without
-    rewriting the rest of the JSON blob — atomic from the finalizer's point
-    of view, no read-modify-write race against the client's ``RUNNING`` write.
-
-    Args:
-        metadata_table_path: Fully-qualified ``_FEATURE_STORE_METADATA`` path.
-        fv_name: FV name as stored in ``OBJECT_NAME``.
-        version: FV version as stored in ``VERSION``.
-        new_state_sql_expr: Raw SQL expression for the new state. Pass a
-            string literal (``"'COMPLETED'"``) for unconditional writes
-            or a ``CASE`` expression for finalizer-style derivation from
-            per-task ``TASK_HISTORY`` outcomes.
-
-    Returns:
-        Full ``UPDATE`` statement (no trailing semicolon).
-    """
-    return (
-        f"UPDATE {metadata_table_path}\n"
-        f"  SET METADATA = OBJECT_INSERT(METADATA, 'backfill_state', {new_state_sql_expr}, TRUE),\n"
-        f"      UPDATED_AT = CURRENT_TIMESTAMP()\n"
-        f"  WHERE OBJECT_TYPE = 'FEATURE_VIEW'\n"
-        f"    AND OBJECT_NAME = {sql_literal.string_literal(fv_name)}\n"
-        f"    AND VERSION = {sql_literal.string_literal(version)}\n"
-        f"    AND METADATA_TYPE = 'STREAM_CONFIG'"
-    )
-
-
 def _create_backfill_task_graph(
     *,
     session: Session,
@@ -968,7 +932,7 @@ def _create_backfill_task_graph(
     backfill_start_time: datetime.datetime | None,
     get_fully_qualified_name_fn: Callable[..., str],
     telemetry_stmp: dict[str, Any],
-    metadata_table_path: str,
+    metadata_manager: FeatureStoreMetadataManager,
     fv_metadata_name: str,
     fv_metadata_version: str,
     on_resource_created: Callable[[str, str], None] | None = None,
@@ -1008,8 +972,8 @@ def _create_backfill_task_graph(
             no lower bound (proc receives ``NULL``).
         get_fully_qualified_name_fn: Bound ``FeatureStore._get_fully_qualified_name``.
         telemetry_stmp: Telemetry statement parameters.
-        metadata_table_path: Fully-qualified path to ``_FEATURE_STORE_METADATA``,
-            embedded in the finalizer's terminal-state ``UPDATE``.
+        metadata_manager: Metadata manager that renders the finalizer's
+            terminal-state ``UPDATE``.
         fv_metadata_name: FV name as stored in ``OBJECT_NAME``.
         fv_metadata_version: FV version as stored in ``VERSION``.
         on_resource_created: Optional callback for rollback tracking; see
@@ -1088,8 +1052,7 @@ def _create_backfill_task_graph(
         "    )\n"
         "  )"
     )
-    update_state_sql = _render_backfill_state_update_sql(
-        metadata_table_path=metadata_table_path,
+    update_state_sql = metadata_manager.render_backfill_state_update_sql(
         fv_name=fv_metadata_name,
         version=fv_metadata_version,
         new_state_sql_expr=terminal_state_case_sql,

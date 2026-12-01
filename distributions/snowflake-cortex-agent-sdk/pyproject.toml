@@ -1,0 +1,65 @@
+[project]
+name = "snowflake-cortex-agent-sdk"
+version = "1.0.0"
+description = "Python SDK for the Snowflake Cortex Agent REST API (agent:run streaming, threads, feedback)"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Snowflake, Inc.", email = "support@snowflake.com" }]
+keywords = ["snowflake", "cortex", "cortex-agent", "sdk", "openapi"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+  "anyio>=4.0",
+  "httpx>=0.27",
+  "httpx-sse>=0.4",
+  "mcp>=1.0,<2",
+  "pydantic>=2.0",
+  "snowflake-connector-python[secure-local-storage]>=4.7.1,<5",
+  "typing-extensions>=4.0",
+]
+
+[project.optional-dependencies]
+docs = ["sphinx>=8,<9"]
+dev = [
+  "absl-py>=2.1",
+  "datamodel-code-generator>=0.28",
+  "mypy>=1.0",
+  "pytest>=8.0",
+  "pytest-timeout>=2.0.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src/snowflake/cortex/agents", "src/cortex_agent_sdk"]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src/snowflake/cortex/agents", "src/cortex_agent_sdk"]
+ignore-vcs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = ["--import-mode=importlib"]
+timeout = 60
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+mypy_path = "src"
+warn_return_any = true
+warn_unused_configs = true
+
+[dependency-groups]
+dev = [
+    "black>=26.5.1",
+    "isort>=8.0.1",
+]

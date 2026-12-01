@@ -74,36 +74,47 @@ def _sphinx_docs_impl(ctx):
     sphinx_src_dir_path = sphinx_input[0].path.split("sphinx_input/")[0] + "sphinx_input/"
 
     sphinx_output_dir = ctx.actions.declare_directory("html")
+    outputs = [sphinx_output_dir]
 
-    latex_toolchain = ctx.attr.latex_main[LatexEngineInfo]
+    env = {}
+    latex_deps = []
+    if ctx.attr.latex_main:
+        latex_toolchain = ctx.attr.latex_main[LatexEngineInfo]
+        env = {
+            "BAZEL_SPHINX_DVISVGM": latex_toolchain.toolchain.dvisvgm.files.to_list()[0].path,
+            "BAZEL_SPHINX_DVISVGM_FONTMAPS": ":".join(latex_toolchain.fontmaps),
+            "BAZEL_SPHINX_LATEX": latex_toolchain.toolchain.luahbtex.files.to_list()[0].path,
+            "BAZEL_SPHINX_LATEX_FMT": latex_toolchain.fmt.path,
+        }
+        env.update(latex_toolchain.env)
+        latex_deps = latex_toolchain.deps.to_list()
 
-    env = {
-        "BAZEL_SPHINX_DVISVGM": latex_toolchain.toolchain.dvisvgm.files.to_list()[0].path,
-        "BAZEL_SPHINX_DVISVGM_FONTMAPS": ":".join(latex_toolchain.fontmaps),
-        "BAZEL_SPHINX_LATEX": latex_toolchain.toolchain.luahbtex.files.to_list()[0].path,
-        "BAZEL_SPHINX_LATEX_FMT": latex_toolchain.fmt.path,
-    }
-
-    env.update(latex_toolchain.env)
+    arguments = [
+        "-c",  # Alternative configuration directory, to not have a conf.py file along with content sources.
+        ctx.file.conf.path,
+        "-q",  # Only warnings and errors are written to standard error.
+        "-E",  # Rebuild completely always, don't bother saving states for incremental builds.
+        "--keep-going",  # Report every warning or missing reference instead of stopping at the first.
+        "-b",  # builder mode ('html')
+        "html",
+    ]
+    if ctx.attr.nitpicky:
+        arguments.append("-n")  # Treat missing references as warnings.
+    if ctx.attr.warnings_as_errors:
+        arguments.append("-W")
+    if ctx.attr.separate_doctrees:
+        # Sphinx writes pickled doctrees next to the HTML by default. They are build intermediates that differ between
+        # runs, so keep them out of the published output.
+        doctree_dir = ctx.actions.declare_directory("doctrees")
+        outputs.append(doctree_dir)
+        arguments.extend(["-d", doctree_dir.path])
+    arguments.extend([sphinx_src_dir_path, sphinx_output_dir.path])
 
     ctx.actions.run(
-        inputs = sphinx_input + [ctx.file.conf] + latex_toolchain.deps.to_list(),
-        outputs = [sphinx_output_dir],
+        inputs = sphinx_input + [ctx.file.conf] + latex_deps,
+        outputs = outputs,
         executable = ctx.executable.sphinx_main,
-        arguments = [
-            "-c",  # Alternative configuration directory, to not have a conf.py file along with content sources.
-            ctx.file.conf.path,
-            "-q",  # Only warnings and errors are written to standard error.
-            "-E",  # Rebuild completely always, don't bother saving states for incremental builds.
-            "-n",  # Fail (abort) on missing references.
-            # "-W",  # Turn warning into errors ...
-            "--keep-going",  # ..., but don't stop at the first error to list all errors.
-            "-b",  # builder mode ('html')
-            "html",
-            # "-vv",  # Uncomment this to enable debug information output
-            sphinx_src_dir_path,
-            sphinx_output_dir.path,
-        ],
+        arguments = arguments,
         progress_message = "Building documentation",
         mnemonic = "SphinxDoc",
         env = env,
@@ -121,8 +132,15 @@ _sphinx_docs = rule(
             allow_files = True,
         ),
         "latex_main": attr.label(
-            mandatory = True,
             providers = [[LatexEngineInfo]],
+        ),
+        "nitpicky": attr.bool(
+            default = True,
+            doc = "Treat missing references as warnings.",
+        ),
+        "separate_doctrees": attr.bool(
+            default = False,
+            doc = "Write the pickled doctrees to their own directory instead of into the HTML output.",
         ),
         "sphinx_main": attr.label(
             executable = True,
@@ -130,6 +148,10 @@ _sphinx_docs = rule(
         ),
         "srcs": attr.label_list(
             mandatory = True,
+        ),
+        "warnings_as_errors": attr.bool(
+            default = False,
+            doc = "Fail the build on any Sphinx warning.",
         ),
     },
     implementation = _sphinx_docs_impl,
@@ -144,10 +166,12 @@ def sphinx_docs(name, deps, extensions = [], latex_dependencies = [], latex_font
         main = "sphinx_main.py",
         deps = deps + extensions,
     )
-    latex_engine_name = name + "_latex_engine"
-    latex_engine(
-        name = latex_engine_name,
-        dependencies = latex_dependencies,
-        font_maps = latex_font_maps,
-    )
-    _sphinx_docs(name = name, sphinx_main = sphinx_main_name, latex_main = latex_engine_name, **kwargs)
+    if latex_dependencies:
+        latex_engine_name = name + "_latex_engine"
+        latex_engine(
+            name = latex_engine_name,
+            dependencies = latex_dependencies,
+            font_maps = latex_font_maps,
+        )
+        kwargs["latex_main"] = latex_engine_name
+    _sphinx_docs(name = name, sphinx_main = sphinx_main_name, **kwargs)
