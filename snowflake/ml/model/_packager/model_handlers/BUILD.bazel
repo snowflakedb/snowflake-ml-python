@@ -648,6 +648,7 @@ py_library(
     name = "tabular_foundation_model_adapters",
     srcs = [
         "tabular_foundation_model_adapters/base.py",
+        "tabular_foundation_model_adapters/kumo.py",
         "tabular_foundation_model_adapters/tabicl.py",
     ],
     deps = [

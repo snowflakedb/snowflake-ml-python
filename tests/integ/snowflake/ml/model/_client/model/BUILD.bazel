@@ -46,6 +46,7 @@ py_test(
         "short_regress",
     ],
     deps = [
+        "//snowflake/ml/_internal:platform_capabilities",
         "//snowflake/ml/_internal/utils:connection_params",
         "//snowflake/ml/_internal/utils:sql_identifier",
         "//snowflake/ml/model/_client/model:model_version_impl",

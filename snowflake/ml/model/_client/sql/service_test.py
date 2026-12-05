@@ -275,6 +275,103 @@ class ServiceSQLTest(absltest.TestCase):
                 statement_params=m_statement_params,
             )
 
+    def test_invoke_table_function_method_partition_col(self) -> None:
+        m_statement_params = {"test": "1"}
+        m_df = mock_data_frame.MockDataFrame()
+        self.m_session.add_mock_sql(
+            """SELECT *,
+            FROM TEMP."test".SNOWPARK_TEMP_TABLE_ABCDEF0123,
+                TABLE(TEMP."test".SERVICE!PREDICT_TABLE(COL1, COL2) OVER (PARTITION BY PARTITION_COL))""",
+            m_df,
+            matcher=string_matcher.StringMatcherIgnoreWhitespace,
+        )
+        m_df.add_mock_with_columns(["OUTPUT_1"], [F.col("OUTPUT_1")])
+        c_session = cast(Session, self.m_session)
+        mock_writer = mock.MagicMock()
+        m_df.__setattr__("write", mock_writer)
+        m_df.add_query("queries", "query_1")
+        m_df.add_query("queries", "query_2")
+
+        with (
+            mock.patch.object(mock_writer, "save_as_table") as mock_save_as_table,
+            mock.patch.object(
+                snowpark_utils, "random_name_for_temp_object", return_value="SNOWPARK_TEMP_TABLE_ABCDEF0123"
+            ),
+        ):
+            service_sql.ServiceSQLClient(
+                c_session,
+                database_name=sql_identifier.SqlIdentifier("TEMP"),
+                schema_name=sql_identifier.SqlIdentifier("test", case_sensitive=True),
+            ).invoke_table_function_method(
+                database_name=None,
+                schema_name=None,
+                service_name=sql_identifier.SqlIdentifier("SERVICE"),
+                method_name=sql_identifier.SqlIdentifier("PREDICT_TABLE"),
+                input_df=cast(DataFrame, m_df),
+                input_args=[sql_identifier.SqlIdentifier("COL1"), sql_identifier.SqlIdentifier("COL2")],
+                returns=[("output_1", spt.IntegerType(), sql_identifier.SqlIdentifier("OUTPUT_1"))],
+                partition_column=sql_identifier.SqlIdentifier("PARTITION_COL"),
+                statement_params=m_statement_params,
+            )
+            mock_save_as_table.assert_called_once_with(
+                table_name='TEMP."test".SNOWPARK_TEMP_TABLE_ABCDEF0123',
+                mode="errorifexists",
+                table_type="temporary",
+                statement_params=m_statement_params,
+            )
+
+    def test_invoke_table_function_method_not_partitioned(self) -> None:
+        m_df = mock_data_frame.MockDataFrame()
+        self.m_session.add_mock_sql(
+            """WITH SNOWPARK_ML_MODEL_INFERENCE_INPUT_ABCDEF0123 AS (query_1)
+            SELECT *,
+            FROM SNOWPARK_ML_MODEL_INFERENCE_INPUT_ABCDEF0123,
+                TABLE(TEMP."test".SERVICE!PREDICT_TABLE(COL1))""",
+            m_df,
+            matcher=string_matcher.StringMatcherIgnoreWhitespace,
+        )
+        m_df.add_mock_with_columns(["OUTPUT_1"], [F.col("OUTPUT_1")])
+        m_df.add_query("queries", "query_1")
+        c_session = cast(Session, self.m_session)
+
+        with mock.patch.object(snowpark_utils, "generate_random_alphanumeric", return_value="ABCDEF0123"):
+            service_sql.ServiceSQLClient(
+                c_session,
+                database_name=sql_identifier.SqlIdentifier("TEMP"),
+                schema_name=sql_identifier.SqlIdentifier("test", case_sensitive=True),
+            ).invoke_table_function_method(
+                database_name=None,
+                schema_name=None,
+                service_name=sql_identifier.SqlIdentifier("SERVICE"),
+                method_name=sql_identifier.SqlIdentifier("PREDICT_TABLE"),
+                input_df=cast(DataFrame, m_df),
+                input_args=[sql_identifier.SqlIdentifier("COL1")],
+                returns=[("output_1", spt.IntegerType(), sql_identifier.SqlIdentifier("OUTPUT_1"))],
+                partition_column=None,
+                is_partitioned=False,
+            )
+
+    def test_invoke_table_function_method_rejects_wide_input(self) -> None:
+        m_df = mock_data_frame.MockDataFrame()
+        input_args = [
+            sql_identifier.SqlIdentifier(f"COL{i}") for i in range(constants.SNOWPARK_UDF_INPUT_COL_LIMIT + 1)
+        ]
+        with self.assertRaisesRegex(ValueError, "table function in a service accepts at most"):
+            service_sql.ServiceSQLClient(
+                cast(Session, self.m_session),
+                database_name=sql_identifier.SqlIdentifier("TEMP"),
+                schema_name=sql_identifier.SqlIdentifier("test", case_sensitive=True),
+            ).invoke_table_function_method(
+                database_name=None,
+                schema_name=None,
+                service_name=sql_identifier.SqlIdentifier("SERVICE"),
+                method_name=sql_identifier.SqlIdentifier("PREDICT_TABLE"),
+                input_df=cast(DataFrame, m_df),
+                input_args=input_args,
+                returns=[("output_1", spt.IntegerType(), sql_identifier.SqlIdentifier("OUTPUT_1"))],
+                partition_column=None,
+            )
+
     def test_invoke_function_method_1(self) -> None:
         m_statement_params = {"test": "1"}
         m_df = mock_data_frame.MockDataFrame()

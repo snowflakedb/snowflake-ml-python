@@ -97,7 +97,11 @@ class TabICLRegressor(_FakeTabICLBase):
         self.mean_ = float(np.mean(np.asarray(y, dtype=float)))
         return self
 
-    def predict(self, x: pd.DataFrame) -> np.ndarray:
+    def predict(self, x: pd.DataFrame, output_type: str = "mean", alphas: list[float] | None = None) -> np.ndarray:
+        if output_type == "quantiles":
+            # Quantile i is the training mean shifted by its level, so tests can check level ordering.
+            levels = alphas if alphas is not None else [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+            return np.tile(self.mean_ + np.asarray(levels, dtype=float), (len(x), 1))
         return np.full(len(x), self.mean_, dtype=float)
 
 
@@ -236,6 +240,33 @@ class TabularFoundationModelHelperTest(parameterized.TestCase):
             tfm_handler._context_fingerprint(other, labels),
         )
 
+    def test_resolve_alphas_defaults_when_missing(self) -> None:
+        self.assertEqual(tfm_handler._resolve_alphas(None), [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
+
+    def test_resolve_alphas_preserves_order_and_coerces_types(self) -> None:
+        self.assertEqual(tfm_handler._resolve_alphas(np.array([0.9, 0.5])), [0.9, 0.5])
+        self.assertEqual(tfm_handler._resolve_alphas([0.25]), [0.25])
+
+    @parameterized.named_parameters(  # type: ignore[misc]
+        ("empty", [], "quantile prediction: 'alphas' must contain at least one quantile level."),
+        ("zero", [0.0, 0.5], "quantile prediction: every value in 'alphas' must be strictly between 0 and 1."),
+        ("one", [0.5, 1.0], "quantile prediction: every value in 'alphas' must be strictly between 0 and 1."),
+        ("negative", [-0.1], "quantile prediction: every value in 'alphas' must be strictly between 0 and 1."),
+        ("non_numeric", ["low"], "quantile prediction: 'alphas' must be a list of numbers between 0 and 1."),
+    )
+    def test_resolve_alphas_rejects_invalid(self, alphas: list[Any], expected_message: str) -> None:
+        with self.assertRaises(ValueError) as context:
+            tfm_handler._resolve_alphas(alphas)
+        self.assertEqual(str(context.exception), expected_message)
+
+    def test_quantiles_to_column_rejects_wrong_shape(self) -> None:
+        with self.assertRaises(ValueError) as context:
+            tfm_handler._quantiles_to_column(np.zeros((2, 3)), num_rows=2, alphas=[0.1, 0.9], index=pd.RangeIndex(2))
+        self.assertEqual(
+            str(context.exception),
+            "quantile prediction: expected 2 rows of 2 quantile values, got an array of shape (2, 3).",
+        )
+
     def test_build_predict_signature_structure(self) -> None:
         signature = tfm_handler.TabularFoundationModelHandler._build_predict_signature(
             target_column="TARGET",
@@ -347,6 +378,114 @@ class TabularFoundationModelGenericHandlerTest(parameterized.TestCase):
         self.assertEqual(
             meta.function_properties["predict"],
             {model_meta_schema.FunctionProperties.PARTITIONED.value: True},
+        )
+
+    def test_save_model_regressor_adds_quantiles_method(self) -> None:
+        meta = self._new_meta()
+        self._save(self._new_regressor(), meta)
+
+        predict_signature = meta.signatures["predict"]
+        signature = meta.signatures[tfm_handler.QUANTILES_METHOD]
+        self.assertEqual(signature.inputs, predict_signature.inputs)
+        self.assertEqual(
+            [spec.name for spec in signature.outputs],
+            [tfm_handler.OUTPUT_FEATURES_COLUMN, tfm_handler.QUANTILES_COLUMN],
+        )
+        quantiles_output = signature.outputs[1]
+        assert isinstance(quantiles_output, model_signature.FeatureSpec)
+        self.assertEqual(quantiles_output._dtype, model_signature.DataType.DOUBLE)
+        self.assertEqual(quantiles_output._shape, (-1,))
+
+        params = {param.name: param for param in signature.params}
+        self.assertEqual(
+            set(params),
+            {
+                tfm_handler._PARAM_TARGET_COLUMN,
+                tfm_handler._PARAM_CONTEXT_FILTER,
+                tfm_handler._PARAM_PREDICTION_FILTER,
+                tfm_handler._PARAM_ALPHAS,
+            },
+        )
+        alphas_param = params[tfm_handler._PARAM_ALPHAS]
+        assert isinstance(alphas_param, model_signature.ParamSpec)
+        self.assertEqual(alphas_param.dtype, model_signature.DataType.DOUBLE)
+        self.assertEqual(alphas_param.shape, (-1,))
+        self.assertEqual(alphas_param.default_value, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
+
+    def test_save_model_regressor_marks_quantiles_method_partitioned(self) -> None:
+        meta = self._new_meta()
+        self._save(self._new_regressor(), meta)
+
+        self.assertEqual(
+            meta.function_properties[tfm_handler.QUANTILES_METHOD],
+            {model_meta_schema.FunctionProperties.PARTITIONED.value: True},
+        )
+
+    def test_save_model_classifier_has_no_quantiles_method(self) -> None:
+        meta = self._new_meta()
+        self._save(self._new_classifier(), meta)
+
+        self.assertEqual(list(meta.signatures), ["predict"])
+        self.assertNotIn(tfm_handler.QUANTILES_METHOD, meta.function_properties)
+
+    def test_save_model_user_signature_has_no_quantiles_method(self) -> None:
+        meta = self._new_meta()
+        meta.signatures = {
+            "predict": tfm_handler.TabularFoundationModelHandler._build_predict_signature(
+                target_column="TARGET",
+                target_dtype=model_signature.DataType.DOUBLE,
+                prediction_dtype=model_signature.DataType.DOUBLE,
+            )
+        }
+
+        self._save(self._new_regressor(), meta)
+
+        self.assertEqual(list(meta.signatures), ["predict"])
+
+    def _unbound_quantiles_method(self) -> Any:
+        meta = self._new_meta()
+        temp_dir = self._save(self._new_regressor(), meta)
+        loaded = tfm_handler.TabularFoundationModelHandler.load_model(
+            name=meta.name, model_meta=meta, model_blobs_dir_path=temp_dir
+        )
+        custom = tfm_handler.TabularFoundationModelHandler.convert_as_custom_model(loaded, meta)
+        method = getattr(custom, tfm_handler.QUANTILES_METHOD)
+        assert callable(method)
+        return method
+
+    def _context_and_query_frame(self) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                tfm_handler.FEATURES_COLUMN: [{"a": 1.0}, {"a": 2.0}, {"a": 3.0}, {"a": 4.0}],
+                "TARGET": [10.0, 20.0, np.nan, np.nan],
+            }
+        )
+
+    def test_unbound_quantiles_method_uses_requested_alphas(self) -> None:
+        method = self._unbound_quantiles_method()
+
+        output = method(self._context_and_query_frame(), alphas=[0.75, 0.25])
+
+        self.assertEqual(list(output.columns), [tfm_handler.OUTPUT_FEATURES_COLUMN, tfm_handler.QUANTILES_COLUMN])
+        # The fake adds each level to the context mean (15.0), so order follows `alphas`.
+        self.assertEqual(output[tfm_handler.QUANTILES_COLUMN].tolist(), [[15.75, 15.25], [15.75, 15.25]])
+        self.assertEqual(output[tfm_handler.OUTPUT_FEATURES_COLUMN].tolist(), [{"a": 3.0}, {"a": 4.0}])
+
+    def test_unbound_quantiles_method_defaults_alphas(self) -> None:
+        method = self._unbound_quantiles_method()
+
+        output = method(self._context_and_query_frame())
+
+        self.assertEqual(len(output[tfm_handler.QUANTILES_COLUMN].iloc[0]), 9)
+
+    def test_unbound_quantiles_method_rejects_invalid_alphas(self) -> None:
+        method = self._unbound_quantiles_method()
+
+        with self.assertRaises(ValueError) as context:
+            method(self._context_and_query_frame(), alphas=[1.5])
+        self.assertEqual(
+            str(context.exception),
+            "quantile prediction: every value in 'alphas' must be strictly between 0 and 1.",
         )
 
     def test_save_model_records_blob_options(self) -> None:
@@ -678,6 +817,43 @@ class TabularFoundationModelBoundTest(parameterized.TestCase):
         meta = self._new_meta()
         self._save(self._fitted_regressor(train), meta, train)
         self.assertNotIn("predict", meta.function_properties)
+        self.assertNotIn(tfm_handler.QUANTILES_METHOD, meta.function_properties)
+
+    def test_bound_regressor_adds_scalar_input_quantiles_method(self) -> None:
+        train = self._regression_frame()
+        meta = self._new_meta()
+        self._save(self._fitted_regressor(train), meta, train)
+
+        signature = meta.signatures[tfm_handler.QUANTILES_METHOD]
+        self.assertEqual(signature.inputs, meta.signatures["predict"].inputs)
+        self.assertEqual([spec.name for spec in signature.outputs], [tfm_handler.QUANTILES_COLUMN])
+        quantiles_output = signature.outputs[0]
+        assert isinstance(quantiles_output, model_signature.FeatureSpec)
+        self.assertEqual(quantiles_output._dtype, model_signature.DataType.DOUBLE)
+        self.assertEqual(quantiles_output._shape, (-1,))
+        self.assertEqual([param.name for param in signature.params], [tfm_handler._PARAM_ALPHAS])
+
+    def test_bound_classifier_has_no_quantiles_method(self) -> None:
+        train = self._classification_frame()
+        meta = self._new_meta()
+        self._save(self._fitted_classifier(train), meta, train)
+        self.assertEqual(list(meta.signatures), ["predict"])
+
+    def test_bound_convert_as_custom_model_scores_quantiles(self) -> None:
+        train = self._regression_frame()
+        meta = self._new_meta()
+        temp_dir = self._save(self._fitted_regressor(train), meta, train)
+        loaded = tfm_handler.TabularFoundationModelHandler.load_model(
+            name=meta.name, model_meta=meta, model_blobs_dir_path=temp_dir
+        )
+
+        custom = tfm_handler.TabularFoundationModelHandler.convert_as_custom_model(loaded, meta)
+        method = getattr(custom, tfm_handler.QUANTILES_METHOD)
+        output = method(pd.DataFrame({"a": [1.0, 2.0], "b": [5.0, 6.0]}), alphas=[0.5, 0.75])
+
+        self.assertEqual(list(output.columns), [tfm_handler.QUANTILES_COLUMN])
+        # The fake adds each level to the training mean (25.0).
+        self.assertEqual(output[tfm_handler.QUANTILES_COLUMN].tolist(), [[25.5, 25.75], [25.5, 25.75]])
 
     def test_bound_save_records_blob_options_and_stores_context(self) -> None:
         train = self._regression_frame()

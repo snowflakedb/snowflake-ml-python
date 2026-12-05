@@ -462,6 +462,55 @@ class CustomHandlerTest(absltest.TestCase):
             np.testing.assert_allclose(res["output"], pd.Series(np.array([21, 24])))
             self.assertEqual(pk.meta.metadata["author"] if pk.meta.metadata else None, "halu")
 
+    def test_custom_model_with_artifacts_v2_spec_round_trip(self) -> None:
+        """The v2 spec writes artifacts as {path, type} (what GS validates) and the model loads back from it."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "bias"), "w", encoding="utf-8") as f:
+                f.write("10")
+            lm = DemoModelWithArtifacts(
+                custom_model.ModelContext(models={}, artifacts={"bias": os.path.join(tmpdir, "bias")})
+            )
+            d = pd.DataFrame(np.array([[1, 2, 3], [4, 2, 5]]), columns=["c1", "c2", "c3"])
+            s = {"predict": model_signature.infer_signature(d, lm.predict(d))}
+
+            with (
+                mock.patch.object(model_meta, "_is_client_model_spec_v2_write_enabled", return_value=True),
+                platform_capabilities.PlatformCapabilities.mock_features(
+                    {platform_capabilities.ENABLE_PIP_ONLY_PACKAGING: False}
+                ),
+            ):
+                model_packager.ModelPackager(os.path.join(tmpdir, "model1")).save(
+                    name="model1",
+                    model=lm,
+                    signatures=s,
+                    options=model_types.CustomModelSaveOption(),
+                )
+
+            with open(os.path.join(tmpdir, "model1", model_meta.MODEL_METADATA_FILE), encoding="utf-8") as spec_file:
+                spec = yaml.safe_load(spec_file)
+            self.assertEqual(spec["version"], "2.0")
+            blob_name = next(iter(spec["model"]["details"]["models"]))
+            artifacts = spec["model"]["details"]["models"][blob_name]["artifacts"]
+            self.assertEqual(artifacts, {"bias": {"path": "artifacts/bias", "type": "file"}})
+
+            pk = model_packager.ModelPackager(os.path.join(tmpdir, "model1"))
+            pk.load()
+            assert pk.model
+            assert pk.meta
+            self.assertEqual(pk.meta.original_metadata_version, "2.0")
+            assert isinstance(pk.model, DemoModelWithArtifacts)
+            np.testing.assert_allclose(pk.model.predict(d)["output"], pd.Series(np.array([11, 14])))
+
+            # The artifact is read back from the packaged blob: changing it changes the loaded model.
+            with open(
+                os.path.join(tmpdir, "model1", "models", blob_name, "artifacts", "bias"), "w", encoding="utf-8"
+            ) as f:
+                f.write("20")
+            pk = model_packager.ModelPackager(os.path.join(tmpdir, "model1"))
+            pk.load(as_custom_model=True)
+            assert isinstance(pk.model, DemoModelWithArtifacts)
+            self.assertEqual(pk.model.bias, 20)
+
     def test_custom_model_with_partitioned_inference(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             lm = PartitionedDemoModel()

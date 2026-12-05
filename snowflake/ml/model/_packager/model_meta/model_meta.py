@@ -35,6 +35,7 @@ from snowflake.snowpark import exceptions as snowpark_exceptions
 
 MODEL_METADATA_FILE = "model.yaml"
 _MODEL_EXTENSION_SPEC_VERSION = "2.0"
+_V2_ARTIFACT_TYPE_FILE = "file"
 # Directory holding the packaged model inside the uploaded workspace. The version 2.0 specification resolves every
 # file path from the workspace root.
 _MODEL_DIR_IN_WORKSPACE = "model"
@@ -259,6 +260,22 @@ def resolve_primary_blob_name(name: str) -> str:
     if uses_fixed_primary_blob_name():
         return model_meta_schema.PRIMARY_MODEL_BLOB_NAME
     return name
+
+
+def _v2_artifacts(artifacts: Mapping[str, str]) -> dict[str, dict[str, str]]:
+    """Express blob artifacts the way the version 2.0 specification requires.
+
+    The legacy specification maps an artifact name to its path. Version 2.0 maps it to an object with ``path`` and
+    ``type``; every artifact the client packages is a file or a directory copied into the model, so its type is
+    ``file``.
+
+    Args:
+        artifacts: Artifact name to the path relative to the blob directory.
+
+    Returns:
+        Artifact name to its ``path`` and ``type``.
+    """
+    return {name: {"path": path, "type": _V2_ARTIFACT_TYPE_FILE} for name, path in artifacts.items()}
 
 
 def _workspace_relative_path(path: str) -> str:
@@ -491,7 +508,10 @@ class ModelMetadata:
                 "creation_timestamp": self.creation_timestamp,
                 "env": self._save_packaged_env(pathlib.Path(model_dir_path)),
                 "runtimes": {
-                    runtime_name: runtime.save(pathlib.Path(model_dir_path), default_channel_override="conda-forge")
+                    runtime_name: runtime.save(
+                        pathlib.Path(model_dir_path),
+                        default_channel_override=env_utils.CONDA_FORGE_CHANNEL,
+                    )
                     for runtime_name, runtime in self.runtimes.items()
                 },
                 "metadata": self.metadata,
@@ -556,35 +576,33 @@ class ModelMetadata:
                 include_pip=len(self.env.pip_requirements) > 0,
             )
         }
-        target_platform_values = {
-            platform.value if isinstance(platform, model_types.TargetPlatform) else str(platform)
-            for platform in self.target_platforms or []
-        }
-        supports_spcs = model_types.TargetPlatform.SNOWPARK_CONTAINER_SERVICES.value in target_platform_values
-        if supports_spcs:
-            cpu_runtime = self.runtimes["cpu"]
-            cpu_runtime_dict = cpu_runtime.save(
-                model_dir, default_channel_override=env_utils.SNOWFLAKE_CONDA_CHANNEL_URL
-            )
-            serving_environments["cpu_env"] = self._serving_environment(
-                cpu_runtime,
-                cpu_runtime_dict,
+        # Always package cpu (and gpu when CUDA is set), matching version 1.0 which writes
+        # ``model/runtimes/{cpu,gpu}`` regardless of ``target_platforms``. GS still honors
+        # ``target_platforms`` / ``runnable_in`` for where the model may run.
+        # SPCS cpu/gpu envs use conda-forge (same as version 1.0 ``ModelMetadata.save``);
+        # warehouse keeps the Snowflake Anaconda channel.
+        # SPCS cpu/gpu paths stay model-dir-relative (same as version 1.0 ``runtimes.cpu`` /
+        # ``runtimes.gpu``). GS image-build prefixes ``model/`` itself; workspace-relative
+        # ``model/...`` paths would resolve to ``model/model/...`` and fail deploy.
+        cpu_runtime = self.runtimes["cpu"]
+        cpu_runtime_dict = cpu_runtime.save(model_dir, default_channel_override=env_utils.CONDA_FORGE_CHANNEL)
+        serving_environments["cpu_env"] = self._serving_environment(
+            cpu_runtime,
+            cpu_runtime_dict,
+            environment_type="python",
+            workspace_relative=False,
+        )
+        if self.env.cuda_version:
+            gpu_runtime = self.runtimes["gpu"]
+            gpu_runtime_dict = gpu_runtime.save(model_dir, default_channel_override=env_utils.CONDA_FORGE_CHANNEL)
+            serving_environments["gpu_env"] = self._serving_environment(
+                gpu_runtime,
+                gpu_runtime_dict,
                 environment_type="python",
+                workspace_relative=False,
             )
-            if self.env.cuda_version:
-                gpu_runtime = self.runtimes["gpu"]
-                gpu_runtime_dict = gpu_runtime.save(
-                    model_dir, default_channel_override=env_utils.SNOWFLAKE_CONDA_CHANNEL_URL
-                )
-                serving_environments["gpu_env"] = self._serving_environment(
-                    gpu_runtime,
-                    gpu_runtime_dict,
-                    environment_type="python",
-                )
 
-        function_env = [PYTHON_ENV_NAME]
-        if supports_spcs:
-            function_env.append("gpu_env" if self.env.cuda_version else "cpu_env")
+        function_env = [PYTHON_ENV_NAME, "gpu_env" if self.env.cuda_version else "cpu_env"]
 
         set_volatility = (
             platform_capabilities.PlatformCapabilities.get_instance().is_set_module_functions_volatility_from_manifest()
@@ -621,13 +639,14 @@ class ModelMetadata:
                 properties["is_explain"] = True
             if resolved_options.get("case_sensitive"):
                 properties["case_sensitive"] = True
-            max_batch_size = (
-                self.save_options.get("method_options", {})
-                .get(function_name, {})
-                .get("max_batch_size", self.save_options.get("max_batch_size"))
+            # Match version 1.0 ``method_options``: only persist per-method max_batch_size.
+            # Global ``options.max_batch_size`` still drives generated ``functions/*.py`` via
+            # FunctionGenerator; it is not materialized onto every function in the extension spec.
+            method_max_batch_size = (
+                self.save_options.get("method_options", {}).get(function_name, {}).get("max_batch_size")
             )
-            if max_batch_size is not None:
-                properties["max_batch_size"] = max_batch_size
+            if method_max_batch_size is not None:
+                properties["max_batch_size"] = method_max_batch_size
 
             function_spec: dict[str, Any] = {
                 "env": function_env,
@@ -684,20 +703,40 @@ class ModelMetadata:
         *,
         environment_type: str,
         include_pip: bool = True,
+        workspace_relative: bool = True,
     ) -> dict[str, Any]:
+        """Build one ``serving.env`` entry.
+
+        Args:
+            runtime: Runtime whose python / snowpark-ml versions are recorded.
+            runtime_dict: Saved runtime dict (imports and dependency file paths).
+            environment_type: Value for the ``type`` field (e.g. ``python``).
+            include_pip: When False, omit the pip requirements path even if present.
+            workspace_relative: When True (warehouse ``python_env``), prefix paths with
+                ``model/`` so they are relative to the workspace root. When False (SPCS
+                ``cpu_env`` / ``gpu_env``), keep model-dir-relative paths like version 1.0
+                ``runtimes.cpu`` — GS prefixes ``model/`` for image build itself.
+
+        Returns:
+            The ``serving.env`` entry as a dict.
+        """
         dependencies = runtime_dict["dependencies"]
+
+        def _env_path(path: str) -> str:
+            return _workspace_relative_path(path) if workspace_relative else path
+
         environment: dict[str, Any] = {
             "type": environment_type,
             "python_version": runtime.runtime_env.python_version,
             "snowpark_ml_version": runtime.runtime_env.snowpark_ml_version,
-            "imports": [_workspace_relative_path(path) for path in runtime_dict["imports"]],
+            "imports": [_env_path(path) for path in runtime_dict["imports"]],
         }
         conda_path = dependencies.get("conda")
         if conda_path:
-            environment["conda"] = _workspace_relative_path(conda_path)
+            environment["conda"] = _env_path(conda_path)
         pip_path = dependencies.get("pip")
         if pip_path and include_pip:
-            environment["pip"] = _workspace_relative_path(pip_path)
+            environment["pip"] = _env_path(pip_path)
         if dependencies.get("artifact_repository_map"):
             environment["artifact_repository_map"] = dependencies["artifact_repository_map"]
         if runtime.runtime_env.cuda_version:
@@ -714,7 +753,7 @@ class ModelMetadata:
                 "model_type": blob.model_type,
                 "handler_version": blob.handler_version,
                 "path": blob.path,
-                "artifacts": dict(blob.artifacts),
+                "artifacts": _v2_artifacts(blob.artifacts),
                 "options": dict(blob.options),
             }
             if self.explain_algorithm:

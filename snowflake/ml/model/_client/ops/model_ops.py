@@ -1381,13 +1381,16 @@ class ModelOperator:
         self,
         *,
         method_name: sql_identifier.SqlIdentifier,
+        method_function_type: str | None = None,
         signature: model_signature.ModelSignature,
         X: type_hints.SupportedDataType | dataframe.DataFrame,
         database_name: sql_identifier.SqlIdentifier | None,
         schema_name: sql_identifier.SqlIdentifier | None,
         service_name: sql_identifier.SqlIdentifier,
         strict_input_validation: bool = False,
+        partition_column: sql_identifier.SqlIdentifier | None = None,
         statement_params: dict[str, str] | None = None,
+        is_partitioned: bool | None = None,
         explain_case_sensitive: bool = False,
         params: dict[str, Any] | None = None,
         is_object_output: bool = True,
@@ -1471,7 +1474,22 @@ class ModelOperator:
             if output_name in original_cols:
                 original_cols.remove(output_name)
 
-        if service_name:
+        if service_name and method_function_type == model_manifest_schema.ModelMethodFunctionTypes.TABLE_FUNCTION.value:
+            df_res = self._service_client.invoke_table_function_method(
+                method_name=method_name,
+                input_df=s_df,
+                input_args=input_args,
+                partition_column=partition_column,
+                returns=returns,
+                database_name=database_name,
+                schema_name=schema_name,
+                service_name=service_name,
+                statement_params=statement_params,
+                is_partitioned=is_partitioned or False,
+                explain_case_sensitive=explain_case_sensitive,
+                params=method_parameters,
+            )
+        elif service_name:
             df_res = self._service_client.invoke_function_method(
                 method_name=method_name,
                 input_df=s_df,

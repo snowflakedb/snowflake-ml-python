@@ -542,14 +542,14 @@ If you experience errors even after installing the correct version, clean the pr
 pre-commit clean && pre-commit install --install-hooks
 ```
 
-### Darglint
+### Pydoclint
 
-The [darglint](https://github.com/terrencepreilly/darglint) pre-commit hook lints docstrings to make sure they
+The [pydoclint](https://github.com/jsh9/pydoclint) pre-commit hook lints docstrings to make sure they
 conform to the [Google style guide for docstrings](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
-Function docstrings must contain "Args" section with input value descriptions, "Returns" section describing output, and
-"Raises" section enumerating the exceptions that the function can raise. Darglint will ensure that all input args are present
-in the docstring and is sensitive to whitespace (e.g. args should be indented the correct number of spaces). Refer
-to the list of [darglint error codes](https://github.com/terrencepreilly/darglint#error-codes) for guidance.
+Function docstrings must contain an "Args" section with input value descriptions and a "Returns" section describing output.
+Pydoclint will ensure that all input args are present in the docstring and is sensitive to whitespace (e.g. args should be
+indented the correct number of spaces). Refer to the list of
+[pydoclint violation codes](https://jsh9.github.io/pydoclint/violation_codes.html) for guidance.
 
 ## API Reference Documentation
 

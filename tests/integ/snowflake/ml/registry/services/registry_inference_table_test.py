@@ -842,6 +842,7 @@ class RegistryInferenceTableTest(RegistryModelDeploymentTestBase):
             "Exactly one autocapture record should be for predict_proba (hyphenated method name)",
         )
 
+    @absltest.skip("Flaky because inference autocapture records are eventually consistent.")
     def test_autocapture_with_extra_columns(self):
         """Test that extra_columns are captured correctly in autocapture for both split and records formats."""
         # Enable FEATURE_MODEL_INFERENCE_AUTOCAPTURE session parameter

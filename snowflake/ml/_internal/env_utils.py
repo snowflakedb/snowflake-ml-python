@@ -39,6 +39,9 @@ DEFAULT_CHANNEL_NAME = ""
 SNOWML_SPROC_ENV = "IN_SNOWML_SPROC"
 SNOWPARK_ML_PKG_NAME = "snowflake-ml-python"
 SNOWFLAKE_CONDA_CHANNEL_URL = "https://repo.anaconda.com/pkgs/snowflake"
+# Default channel for SPCS (cpu/gpu) runtime env files. Warehouse runtimes use
+# SNOWFLAKE_CONDA_CHANNEL_URL instead.
+CONDA_FORGE_CHANNEL = "conda-forge"
 
 
 def get_execution_context() -> str:

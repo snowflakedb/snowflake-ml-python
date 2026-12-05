@@ -127,7 +127,10 @@ class PeftAdapterHandlerTest(absltest.TestCase):
     def _assert_staged_artifact_has_no_signatures(self, model_dir: str) -> None:
         with open(_model_yaml_path(model_dir), encoding="utf-8") as f:
             model_yaml = yaml.safe_load(f)
-        self.assertEqual(model_yaml.get("signatures"), {})
+        if platform_capabilities.PlatformCapabilities.get_instance().is_client_model_spec_v2_write_enabled():
+            self.assertEqual(model_yaml["serving"]["functions"], {})
+        else:
+            self.assertEqual(model_yaml.get("signatures"), {})
         loaded = model_meta.ModelMetadata.load(model_dir)
         self.assertEqual(loaded.signatures, {})
 

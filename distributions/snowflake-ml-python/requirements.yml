@@ -311,7 +311,11 @@
   tags:
     - build_essential
 - name: sentencepiece
-  dev_version: 0.2.1
+  # The internal PyPI index serves a Chainguard rebuild of 0.2.1 that statically links libstdc++
+  # and segfaults on import after torch; 0.2.3 resolves to the upstream wheel. The Snowflake
+  # conda channel tops out at 0.2.2.
+  dev_version_conda: 0.2.1
+  dev_version_pypi: 0.2.3
   version_requirements: '>=0.1.95,<0.3'
   requirements_extra_tags:
     - transformers
@@ -351,6 +355,15 @@
 - name: sqlparse
   dev_version: 0.5.2
   version_requirements: '>=0.4,<1'
+- name_pypi: structured-data-models
+  # NVIDIA Kumo Tabular (import name ``sdm``). PyPI-only, and it requires Python 3.11 or later, so
+  # environments that include it cannot be built for Python 3.10.
+  dev_version_pypi: 0.3.0
+  version_requirements_pypi: '>=0.3,<1'
+  tags:
+    - build_test_env
+  requirements_extra_tags:
+    - structured-data-models
 - name_pypi: tabicl
   # Not on the Snowflake Anaconda channel. build_test_env installs the dev pin into
   # the conda integration test env via conda-env-build-test.yml.

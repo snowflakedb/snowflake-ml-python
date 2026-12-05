@@ -427,6 +427,34 @@ class PlatformCapabilitiesTest(parameterized.TestCase):
         pc = platform_capabilities.PlatformCapabilities(session=cast(snowpark_session.Session, self._session))
         self.assertFalse(pc.is_lora_adapters_enabled())
 
+    def test_model_service_table_functions_disabled_even_when_server_reports_true(self) -> None:
+        self._add_session_mock_sql(
+            query="SELECT SYSTEM$ML_PLATFORM_CAPABILITIES() AS FEATURES;",
+            result=mock_data_frame.MockDataFrame(
+                [
+                    snowpark.Row(
+                        FEATURES=json.dumps(
+                            {
+                                platform_capabilities.ENABLE_MODEL_SERVICE_TABLE_FUNCTIONS: "true",
+                            }
+                        )
+                    )
+                ]
+            ),
+        )
+
+        pc = platform_capabilities.PlatformCapabilities(session=cast(snowpark_session.Session, self._session))
+        self.assertFalse(pc.is_model_service_table_functions_enabled())
+
+    def test_model_service_table_functions_defaults_off_when_capability_absent(self) -> None:
+        self._add_session_mock_sql(
+            query="SELECT SYSTEM$ML_PLATFORM_CAPABILITIES() AS FEATURES;",
+            result=mock_data_frame.MockDataFrame([snowpark.Row(FEATURES="{ }")]),
+        )
+
+        pc = platform_capabilities.PlatformCapabilities(session=cast(snowpark_session.Session, self._session))
+        self.assertFalse(pc.is_model_service_table_functions_enabled())
+
     def test_client_model_spec_v2_write_defaults_to_disabled(self) -> None:
         self._add_session_mock_sql(
             query="SELECT SYSTEM$ML_PLATFORM_CAPABILITIES() AS FEATURES;",
@@ -435,6 +463,17 @@ class PlatformCapabilitiesTest(parameterized.TestCase):
 
         pc = platform_capabilities.PlatformCapabilities(session=cast(snowpark_session.Session, self._session))
         self.assertFalse(pc.is_client_model_spec_v2_write_enabled())
+
+    def test_client_model_spec_v2_write_follows_capability(self) -> None:
+        self._add_session_mock_sql(
+            query="SELECT SYSTEM$ML_PLATFORM_CAPABILITIES() AS FEATURES;",
+            result=mock_data_frame.MockDataFrame(
+                [snowpark.Row(FEATURES='{"ENABLE_CLIENT_MODEL_SPEC_V2_WRITE":"true"}')]
+            ),
+        )
+
+        pc = platform_capabilities.PlatformCapabilities(session=cast(snowpark_session.Session, self._session))
+        self.assertTrue(pc.is_client_model_spec_v2_write_enabled())
 
     @parameterized.product(live_commit=[True, False])  # type: ignore[misc]
     def test_mocking(self, live_commit: bool) -> None:

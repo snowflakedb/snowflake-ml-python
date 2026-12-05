@@ -1,7 +1,7 @@
 # mypy: disable-error-code="import"
 """Native handler for tabular foundation models served unbound (in-context-learning).
 
-A tabular foundation model (TabICL, ...) does not learn task weights during
+A tabular foundation model (TabICL, Kumo Tabular, ...) does not learn task weights during
 ``fit`` -- ``fit`` only prepares in-context-learning (ICL) state from a labeled context.
 This handler serves such models in their natural *unbound* mode: only the foundation
 weights and constructor params are packaged, and the context (labeled rows) is supplied
@@ -14,7 +14,8 @@ is model-agnostic. The per-model specifics -- which estimator classes to claim, 
 persist/restore the foundation weights, and the runtime dependencies -- live in a small
 ``ModelAdapter`` (one per foundation model, in the ``tabular_foundation_model_adapters``
 package) selected by estimator type. Adding a new foundation model is a new adapter, not a
-new handler.
+new handler. A model without a scikit-learn interface (Kumo Tabular) is wrapped by its
+adapter in one, and the handler drives that wrapper.
 
 Packaging (pickle-free) under ``model/``:
   - ``foundation/``     -- the foundation weights (adapter-specific layout)
@@ -65,6 +66,7 @@ from snowflake.ml.model import custom_model, model_signature, type_hints as mode
 from snowflake.ml.model._packager.model_handlers import _base, _utils as handlers_utils
 from snowflake.ml.model._packager.model_handlers.tabular_foundation_model_adapters import (
     base as adapter_base,
+    kumo,
     tabicl,
 )
 from snowflake.ml.model._packager.model_handlers_migrator import base_migrator
@@ -76,7 +78,7 @@ from snowflake.ml.model._packager.model_meta import (
 from snowflake.ml.model._signatures import utils as model_signature_utils
 
 # Estimator instances are duck-typed (sklearn interface); the concrete classes are
-# resolved lazily inside adapters so no estimator library (tabicl) is
+# resolved lazily inside adapters so no estimator library (tabicl, sdm) is
 # imported at module load -- only the lightweight adapter modules are.
 _TabularModel = Any
 
@@ -84,7 +86,7 @@ logger = logging.getLogger(__name__)
 
 # Registration order is the resolution order for ``_find_adapter``. Each foundation model
 # contributes one adapter module; adding a model is a new adapter here, not a new handler.
-_ADAPTERS: tuple[type[adapter_base.ModelAdapter], ...] = (tabicl.TabICLAdapter,)
+_ADAPTERS: tuple[type[adapter_base.ModelAdapter], ...] = (tabicl.TabICLAdapter, kumo.KumoAdapter)
 
 
 def _find_adapter(model: Any) -> type[adapter_base.ModelAdapter] | None:
@@ -137,6 +139,19 @@ OUTPUT_FEATURES_COLUMN = "OUTPUT_FEATURES"
 _PARAM_TARGET_COLUMN = "target_column"
 _PARAM_CONTEXT_FILTER = "context_filter"
 _PARAM_PREDICTION_FILTER = "prediction_filter"
+_PARAM_ALPHAS = "alphas"
+
+# Second target method, offered only for adapters that can score quantiles (e.g. a regressor). It mirrors
+# ``predict`` but returns one array of quantile values per row instead of a single scalar, so it needs its own
+# signature.
+QUANTILES_METHOD = "predict_quantiles"
+
+# Output column carrying, per scored row, the predicted values at each requested quantile level, in the order
+# the levels were requested.
+QUANTILES_COLUMN = "QUANTILES"
+
+# Quantile levels used when the caller does not supply ``alphas``.
+_DEFAULT_ALPHAS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 
 # init_params.json metadata keys (namespaced to avoid clashing with sklearn params).
 _KEY_MODEL_TYPE = "__model_type__"
@@ -251,6 +266,7 @@ def _default_scalar_dtype(model_type: str) -> model_signature.DataType:
 def _dump_init_params(
     model: Any,
     *,
+    estimator_type: str,
     model_type: str,
     device: str,
     target_column: str,
@@ -267,7 +283,7 @@ def _dump_init_params(
         ) from ex
     params[_KEY_MODEL_TYPE] = model_type
     params[_KEY_DEVICE] = device
-    params[_KEY_ESTIMATOR_CLASS] = model.__class__.__name__
+    params[_KEY_ESTIMATOR_CLASS] = estimator_type
     params[_KEY_TARGET_COLUMN] = target_column
     return params
 
@@ -414,7 +430,43 @@ def _split_context_and_query(
     return context_df, query_df
 
 
-def _unbound_predict(
+def _resolve_alphas(raw_alphas: Any) -> list[float]:
+    """Normalize caller-supplied quantile levels.
+
+    Args:
+        raw_alphas: ``None`` (use the default levels) or a sequence of numbers.
+
+    Returns:
+        The quantile levels as a list of floats, in the order given.
+
+    Raises:
+        ValueError: If the levels are empty, non-numeric, or not strictly between 0 and 1.
+    """
+    if raw_alphas is None:
+        return list(_DEFAULT_ALPHAS)
+    try:
+        alphas = [float(alpha) for alpha in np.asarray(raw_alphas, dtype=float).reshape(-1)]
+    except (TypeError, ValueError):
+        raise ValueError("quantile prediction: 'alphas' must be a list of numbers between 0 and 1.") from None
+    if not alphas:
+        raise ValueError("quantile prediction: 'alphas' must contain at least one quantile level.")
+    if not all(0.0 < alpha < 1.0 for alpha in alphas):
+        raise ValueError("quantile prediction: every value in 'alphas' must be strictly between 0 and 1.")
+    return alphas
+
+
+def _quantiles_to_column(quantiles: Any, *, num_rows: int, alphas: list[float], index: pd.Index) -> pd.Series:
+    """Turn a ``(num_rows, len(alphas))`` quantile matrix into a column holding one list per row."""
+    quantile_matrix = np.asarray(quantiles, dtype=float)
+    if quantile_matrix.shape != (num_rows, len(alphas)):
+        raise ValueError(
+            f"quantile prediction: expected {num_rows} rows of {len(alphas)} quantile values, "
+            f"got an array of shape {quantile_matrix.shape}."
+        )
+    return pd.Series(quantile_matrix.tolist(), index=index, dtype=object)
+
+
+def _fit_context_and_select_query(
     model: _TabularModel,
     df: pd.DataFrame,
     *,
@@ -422,8 +474,8 @@ def _unbound_predict(
     context_filter: str,
     prediction_filter: str,
     fitted_cache: dict[str, _TabularModel],
-) -> pd.DataFrame:
-    """Fit on the partition's context rows and score its query rows.
+) -> tuple[_TabularModel, pd.DataFrame, pd.DataFrame]:
+    """Split a partition, fit an estimator on its context rows, and select its query rows.
 
     Args:
         model: The loaded (unfitted) foundation estimator.
@@ -435,8 +487,8 @@ def _unbound_predict(
             fingerprint, so an identical context is not re-fit across calls.
 
     Returns:
-        A DataFrame with one row per query row: an ``OUTPUT_FEATURES`` object column
-        echoing the query features and a scalar ``PREDICTION`` column.
+        A ``(fitted_estimator, query_df, x_query)`` tuple: the estimator bound to the context, the
+        query rows of the partition, and their reconstructed feature frame.
 
     Raises:
         ValueError: If the ``FEATURES`` column is missing, or the partition has no
@@ -470,11 +522,91 @@ def _unbound_predict(
         estimator.fit(x_context, y_context)
         fitted_cache[fingerprint] = estimator
 
+    return estimator, query_df, x_query
+
+
+def _unbound_predict(
+    model: _TabularModel,
+    df: pd.DataFrame,
+    *,
+    target_column: str,
+    context_filter: str,
+    prediction_filter: str,
+    fitted_cache: dict[str, _TabularModel],
+) -> pd.DataFrame:
+    """Fit on the partition's context rows and score its query rows.
+
+    Args:
+        model: The loaded (unfitted) foundation estimator.
+        df: One partition holding both context (labeled) and query (unlabeled) rows.
+        target_column: Column whose non-null values mark context rows.
+        context_filter: Optional pandas ``query`` predicate selecting context rows.
+        prediction_filter: Optional pandas ``query`` predicate selecting query rows.
+        fitted_cache: Per-serving-instance cache of fitted estimators keyed by context
+            fingerprint, so an identical context is not re-fit across calls.
+
+    Returns:
+        A DataFrame with one row per query row: an ``OUTPUT_FEATURES`` object column
+        echoing the query features and a scalar ``PREDICTION`` column.
+    """
+    estimator, query_df, x_query = _fit_context_and_select_query(
+        model,
+        df,
+        target_column=target_column,
+        context_filter=context_filter,
+        prediction_filter=prediction_filter,
+        fitted_cache=fitted_cache,
+    )
     predictions = estimator.predict(x_query)
 
     result = query_df[[FEATURES_COLUMN]].rename(columns={FEATURES_COLUMN: OUTPUT_FEATURES_COLUMN})
     result = result.reset_index(drop=True)
     result[PREDICTION_COLUMN] = np.asarray(predictions).reshape(-1)
+    return result
+
+
+def _unbound_predict_quantiles(
+    model: _TabularModel,
+    adapter: type[adapter_base.ModelAdapter],
+    df: pd.DataFrame,
+    *,
+    alphas: list[float],
+    target_column: str,
+    context_filter: str,
+    prediction_filter: str,
+    fitted_cache: dict[str, _TabularModel],
+) -> pd.DataFrame:
+    """Fit on the partition's context rows and score the requested quantiles of its query rows.
+
+    Args:
+        model: The loaded (unfitted) foundation estimator.
+        adapter: The adapter that scores quantiles for ``model``.
+        df: One partition holding both context (labeled) and query (unlabeled) rows.
+        alphas: Quantile levels to score, each strictly between 0 and 1.
+        target_column: Column whose non-null values mark context rows.
+        context_filter: Optional pandas ``query`` predicate selecting context rows.
+        prediction_filter: Optional pandas ``query`` predicate selecting query rows.
+        fitted_cache: Per-serving-instance cache of fitted estimators keyed by context
+            fingerprint, so an identical context is not re-fit across calls.
+
+    Returns:
+        A DataFrame with one row per query row: an ``OUTPUT_FEATURES`` object column
+        echoing the query features and a ``QUANTILES`` column holding one list of values
+        per row, in the order of ``alphas``.
+    """
+    estimator, query_df, x_query = _fit_context_and_select_query(
+        model,
+        df,
+        target_column=target_column,
+        context_filter=context_filter,
+        prediction_filter=prediction_filter,
+        fitted_cache=fitted_cache,
+    )
+    quantiles = adapter.predict_quantiles(estimator, x_query, alphas)
+
+    result = query_df[[FEATURES_COLUMN]].rename(columns={FEATURES_COLUMN: OUTPUT_FEATURES_COLUMN})
+    result = result.reset_index(drop=True)
+    result[QUANTILES_COLUMN] = _quantiles_to_column(quantiles, num_rows=len(result), alphas=alphas, index=result.index)
     return result
 
 
@@ -496,9 +628,35 @@ def _bound_predict(model: _TabularModel, x_query: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame({PREDICTION_COLUMN: np.asarray(predictions).reshape(-1)})
 
 
+def _bound_predict_quantiles(
+    model: _TabularModel,
+    adapter: type[adapter_base.ModelAdapter],
+    x_query: pd.DataFrame,
+    *,
+    alphas: list[float],
+) -> pd.DataFrame:
+    """Score quantiles of concrete feature rows with a pre-fitted (bound) estimator.
+
+    Args:
+        model: The loaded, already-fitted estimator.
+        adapter: The adapter that scores quantiles for ``model``.
+        x_query: A batch of query rows carrying the concrete feature columns.
+        alphas: Quantile levels to score, each strictly between 0 and 1.
+
+    Returns:
+        A DataFrame with a single ``QUANTILES`` column holding one list of values per input row,
+        in the order of ``alphas``.
+    """
+    quantiles = adapter.predict_quantiles(model, x_query, alphas)
+    index = pd.RangeIndex(len(x_query))
+    return pd.DataFrame(
+        {QUANTILES_COLUMN: _quantiles_to_column(quantiles, num_rows=len(x_query), alphas=alphas, index=index)}
+    )
+
+
 @final
 class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
-    """Handler for tabular foundation models (TabICL) served in unbound (ICL) mode."""
+    """Handler for tabular foundation models (TabICL, Kumo Tabular) served bound or unbound (ICL)."""
 
     HANDLER_TYPE = "tabular_foundation_model"
     HANDLER_VERSION = "2026-09-24"
@@ -561,10 +719,15 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
         target_column_option = kwargs.pop("target_column", None)
         prediction_type_option = kwargs.pop("prediction_type", None)
         model_type = adapter.estimator_kind(model)
+        estimator_type = model.__class__.__name__
+        model = adapter.as_estimator(model)
 
         # When bound, the pre-fitted context captured here is written beside the foundation weights
         # below and re-fit at load; None keeps the default unbound (in-context) path.
         bound_context: tuple[pd.DataFrame, npt.NDArray[Any]] | None = None
+
+        # Signatures the caller supplied are honored verbatim, so no extra methods are added beside them.
+        user_supplied_signatures = bool(model_meta.signatures)
 
         if not is_sub_model:
             default_target_column = target_column_option or DEFAULT_TARGET_COLUMN
@@ -576,6 +739,7 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
                     model,
                     model_meta,
                     sample_input_data,
+                    adapter=adapter,
                     target_column=default_target_column,
                     prediction_type=prediction_type_option,
                 )
@@ -635,6 +799,10 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
                     target_dtype=target_dtype,
                     prediction_dtype=prediction_dtype,
                 )
+            if adapter.supports_quantiles(model) and not user_supplied_signatures:
+                model_meta.signatures[QUANTILES_METHOD] = cls._build_quantiles_signature(
+                    model_meta.signatures["predict"], bound=bound
+                )
             model_meta.task = model_types.Task.UNKNOWN
         else:
             default_target_column = target_column_option or ""
@@ -652,6 +820,7 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
         adapter.save_foundation(model, foundation_dir)
         init_params = _dump_init_params(
             model,
+            estimator_type=estimator_type,
             model_type=model_type,
             device=device,
             target_column=default_target_column,
@@ -662,7 +831,7 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
 
         blob_options: model_meta_schema.TabularFoundationModelBlobOptions = {
             "adapter": adapter.ADAPTER_ID,
-            "estimator_type": model.__class__.__name__,
+            "estimator_type": estimator_type,
             "init_params_file": cls.INIT_PARAMS_FILE,
             "foundation_dir": cls.FOUNDATION_DIR,
             "device": device,
@@ -691,6 +860,10 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
             # Unbound predict receives the whole partition (context + query) in one call; bound serves
             # a plain scalar predict, so it stays a regular (non-partitioned) function.
             model_meta.function_properties["predict"] = {model_meta_schema.FunctionProperties.PARTITIONED.value: True}
+            if QUANTILES_METHOD in model_meta.signatures:
+                model_meta.function_properties[QUANTILES_METHOD] = {
+                    model_meta_schema.FunctionProperties.PARTITIONED.value: True
+                }
 
         adapter.add_dependencies(model_meta)
         # Tabular foundation models are torch models served on SPCS GPU compute pools, so always emit a
@@ -759,12 +932,54 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
         return model_signature.ModelSignature(inputs=inputs, outputs=outputs, params=params)
 
     @classmethod
+    def _build_quantiles_signature(
+        cls,
+        predict_signature: model_signature.ModelSignature,
+        *,
+        bound: bool,
+    ) -> model_signature.ModelSignature:
+        """Build the ``predict_quantiles`` signature from the already-built ``predict`` signature.
+
+        Inputs (and, when unbound, the context/query params and the echoed features output) match
+        ``predict`` exactly, so both methods accept the same relation. The scalar ``PREDICTION``
+        output is replaced by a ``QUANTILES`` array of doubles, one value per requested level, and an
+        ``alphas`` param selects the levels.
+
+        Args:
+            predict_signature: The ``predict`` signature to mirror.
+            bound: Whether the model is served bound. Bound ``predict`` carries only the scored
+                column, with no echoed features output and no context/query params.
+
+        Returns:
+            The signature for ``predict_quantiles``.
+        """
+        quantiles_output = model_signature.FeatureSpec(
+            name=QUANTILES_COLUMN,
+            dtype=model_signature.DataType.DOUBLE,
+            nullable=False,
+            shape=(-1,),
+        )
+        alphas_param = model_signature.ParamSpec(
+            name=_PARAM_ALPHAS,
+            dtype=model_signature.DataType.DOUBLE,
+            default_value=list(_DEFAULT_ALPHAS),
+            shape=(-1,),
+        )
+        if bound:
+            outputs: list[model_signature.BaseFeatureSpec] = [quantiles_output]
+        else:
+            outputs = [predict_signature.outputs[0], quantiles_output]
+        params = [*predict_signature.params, alphas_param]
+        return model_signature.ModelSignature(inputs=list(predict_signature.inputs), outputs=outputs, params=params)
+
+    @classmethod
     def _prepare_bound_signature(
         cls,
         model: _TabularModel,
         model_meta: model_meta_api.ModelMetadata,
         sample_input_data: model_types.SupportedDataType | None,
         *,
+        adapter: type[adapter_base.ModelAdapter],
         target_column: str,
         prediction_type: type | None,
     ) -> tuple[pd.DataFrame, npt.NDArray[Any]]:
@@ -781,6 +996,7 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
             model: The pre-fitted estimator (its ``predict`` is exercised on the sample).
             model_meta: Metadata whose ``signatures['predict']`` is populated here.
             sample_input_data: The concrete training frame (features + ``target_column``).
+            adapter: The adapter that claimed ``model``.
             target_column: Name of the scalar label column to split off as the labels.
             prediction_type: Optional override for the scored output type (ignored when the user
                 supplied ``signatures``).
@@ -803,6 +1019,10 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
         if x_context.shape[1] == 0:
             raise ValueError("sample_input_data must contain at least one feature column besides the target column.")
         y_context = sample_input_data[target_column].to_numpy()
+        # An adapter's estimator wrapper does not inherit the native model's fitted state (Kumo Tabular's
+        # fit caches tensors, not frames); fit it on the training frame, the context it is re-fit on at load.
+        if not adapter.is_fitted(model):
+            model.fit(x_context, y_context)
 
         had_user_signature = bool(model_meta.signatures)
 
@@ -940,9 +1160,10 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
         from snowflake.ml.model import custom_model as custom_model_api
 
         model_blob_metadata = next(iter(model_meta.models.values()))
-        blob_options = model_blob_metadata.options
-        default_target_column = cast(str, blob_options.get("target_column", "") or "")
-        serving_mode = cast(str, blob_options.get("serving_mode", "unbound") or "unbound")
+        blob_options = cast(model_meta_schema.TabularFoundationModelBlobOptions, model_blob_metadata.options)
+        default_target_column = blob_options.get("target_column", "") or ""
+        serving_mode = blob_options.get("serving_mode", "unbound") or "unbound"
+        adapter = _get_adapter(blob_options["adapter"])
 
         def _create_custom_model(
             raw_model: _TabularModel,
@@ -983,11 +1204,50 @@ class TabularFoundationModelHandler(_base.BaseModelHandler[_TabularModel]):
 
                 return fn
 
-            fn_factory = bound_fn_factory if serving_mode == "bound" else unbound_fn_factory
+            def unbound_quantiles_fn_factory(
+                raw_model: _TabularModel,
+                signature: model_signature.ModelSignature,
+                target_method: str,
+            ) -> Callable[[custom_model.CustomModel, pd.DataFrame], pd.DataFrame]:
+                @custom_model_api._internal_inference_api
+                def fn(self: custom_model.CustomModel, X: pd.DataFrame, **method_kwargs: Any) -> pd.DataFrame:
+                    target_column = method_kwargs.get(_PARAM_TARGET_COLUMN) or default_target_column
+                    result = _unbound_predict_quantiles(
+                        raw_model,
+                        adapter,
+                        X,
+                        alphas=_resolve_alphas(method_kwargs.get(_PARAM_ALPHAS)),
+                        target_column=target_column,
+                        context_filter=method_kwargs.get(_PARAM_CONTEXT_FILTER, "") or "",
+                        prediction_filter=method_kwargs.get(_PARAM_PREDICTION_FILTER, "") or "",
+                        fitted_cache=fitted_cache,
+                    )
+                    return model_signature_utils.rename_pandas_df(result, signature.outputs)
+
+                return fn
+
+            def bound_quantiles_fn_factory(
+                raw_model: _TabularModel,
+                signature: model_signature.ModelSignature,
+                target_method: str,
+            ) -> Callable[[custom_model.CustomModel, pd.DataFrame], pd.DataFrame]:
+                @custom_model_api._internal_inference_api
+                def fn(self: custom_model.CustomModel, X: pd.DataFrame, **method_kwargs: Any) -> pd.DataFrame:
+                    result = _bound_predict_quantiles(
+                        raw_model, adapter, X, alphas=_resolve_alphas(method_kwargs.get(_PARAM_ALPHAS))
+                    )
+                    return model_signature_utils.rename_pandas_df(result, signature.outputs)
+
+                return fn
+
+            bound = serving_mode == "bound"
+            fn_factory = bound_fn_factory if bound else unbound_fn_factory
+            quantiles_fn_factory = bound_quantiles_fn_factory if bound else unbound_quantiles_fn_factory
 
             type_method_dict: dict[str, Any] = {"_raw_model": raw_model, "_allows_kwargs": True}
             for target_method_name, sig in model_meta.signatures.items():
-                type_method_dict[target_method_name] = fn_factory(raw_model, sig, target_method_name)
+                method_factory = quantiles_fn_factory if target_method_name == QUANTILES_METHOD else fn_factory
+                type_method_dict[target_method_name] = method_factory(raw_model, sig, target_method_name)
 
             return type("_TabularFoundationModel", (custom_model_api.CustomModel,), type_method_dict)
 

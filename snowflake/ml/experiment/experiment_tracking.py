@@ -4,6 +4,7 @@ import json
 import logging
 import sys
 import traceback
+import warnings
 from collections.abc import Callable
 from types import TracebackType
 from typing import Any
@@ -346,7 +347,9 @@ class ExperimentTracking:
         Start a new run, or resume an existing running or paused run.
 
         If ``run_name`` names an existing run, a running run is resumed as-is and a paused run is set back to
-        running. A finished, failed, or cancelled run cannot be resumed.
+        running. A finished, failed, or cancelled run cannot be resumed, and starting it raises a ``RuntimeError``.
+
+        If a run is already active, it is replaced and left running, and a warning is issued.
 
         Args:
             run_name: The name of the run. If None, a default name will be generated.
@@ -355,10 +358,14 @@ class ExperimentTracking:
             Run: The run that was started or resumed.
 
         Raises:
-            RuntimeError: If a run is already active, or if a run with the same name exists in a terminal status.
+            RuntimeWarning: If a run is already active and warnings_as_errors is True.
         """
         if self._run:
-            raise RuntimeError("A run is already active. Please end the current run before starting a new one.")
+            message = f"Active run {self._run.name} is being replaced and will remain running."
+            if self._warnings_as_errors:
+                raise RuntimeWarning(message)
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
+            self._unset_run()
         experiment = self._get_or_set_experiment()
 
         if run_name is None:
@@ -385,6 +392,8 @@ class ExperimentTracking:
     def end_run(self, run_name: str | None = None, status: str | None = None) -> None:
         """
         End a run. If no run name is provided, the current run is ended.
+
+        A paused run is set back to running before it is ended.
 
         Args:
             run_name: The name of the run to be ended. If None, the current run is ended.
@@ -417,6 +426,12 @@ class ExperimentTracking:
             if not run_status.is_terminal():
                 raise ValueError(message)
 
+        if self._lookup_run_status(experiment_name, run_name.identifier()) == run_metadata.RunStatus.PAUSED.value:
+            self._sql_client.modify_run_set_status(
+                experiment_name=experiment_name,
+                run_name=run_name,
+                status=run_metadata.RunStatus.RUNNING,
+            )
         self._sql_client.commit_run(
             experiment_name=experiment_name,
             run_name=run_name,

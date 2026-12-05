@@ -5,8 +5,9 @@ The generic ``TabularFoundationModelHandler`` owns the signature, partition spli
 fit-on-call caching, and the ``foundation/`` + ``init_params.json`` layout. A
 ``ModelAdapter`` supplies only what differs per foundation model: which estimator classes
 it claims, how to persist and restore the foundation weights, which constructor params
-must not be serialized, and the runtime dependencies. Adding a new foundation model is a
-new adapter in its own submodule, not a new handler.
+must not be serialized, the runtime dependencies, and -- for a model without a
+scikit-learn interface -- the estimator wrapper the handler drives. Adding a new
+foundation model is a new adapter in its own submodule, not a new handler.
 """
 
 import abc
@@ -38,7 +39,8 @@ class ModelAdapter(abc.ABC):
     ``foundation/`` + ``init_params.json`` layout. An adapter supplies only what differs
     per model: which estimator classes it claims, how to persist and restore the
     foundation weights, which constructor params must not be serialized (a foundation
-    module object, or a path the load side overrides), and the runtime dependencies.
+    module object, or a path the load side overrides), the runtime dependencies, and
+    (via ``as_estimator``) a scikit-learn style wrapper when the native model lacks one.
     """
 
     # Stable id persisted in the blob options; selects the adapter at load time.
@@ -97,6 +99,54 @@ class ModelAdapter(abc.ABC):
             except Exception:
                 return False
         return any(name.endswith("_") and not name.startswith("__") for name in vars(model))
+
+    @classmethod
+    def as_estimator(cls, model: Any) -> TabularModel:
+        """Return the scikit-learn style estimator the handler fits, scores, and packages for ``model``.
+
+        The handler drives every model through ``get_params(deep=False)``, ``fit(X, y)`` on pandas, and
+        ``predict(X)``. Estimators that already expose that interface (TabICL) are returned as-is; an adapter
+        whose native model does not wraps it here. The wrapper's ``get_params`` must include the foundation
+        reference so the handler can build fresh unfitted copies that share it.
+
+        Args:
+            model: The model instance being logged.
+
+        Returns:
+            An estimator with the scikit-learn interface described above.
+        """
+        return model
+
+    @classmethod
+    def supports_quantiles(cls, model: Any) -> bool:
+        """Whether ``model`` can score quantiles, which adds the ``predict_quantiles`` method.
+
+        Adapters that return True must also override ``predict_quantiles``.
+
+        Args:
+            model: The estimator instance being logged.
+
+        Returns:
+            True if the adapter can score quantiles for ``model``, False otherwise.
+        """
+        return False
+
+    @classmethod
+    def predict_quantiles(cls, estimator: TabularModel, x_query: Any, alphas: list[float]) -> Any:
+        """Score quantiles of the predicted distribution for each row of ``x_query``.
+
+        Implementations return an array of shape ``(n_rows, len(alphas))`` whose columns follow the
+        order of ``alphas``.
+
+        Args:
+            estimator: A fitted estimator.
+            x_query: The query feature rows.
+            alphas: Quantile levels, each strictly between 0 and 1.
+
+        Raises:
+            NotImplementedError: If this adapter does not support quantile prediction.
+        """
+        raise NotImplementedError(f"Quantile prediction is not supported for {cls.ADAPTER_ID}.")
 
     @classmethod
     @abc.abstractmethod
