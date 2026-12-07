@@ -3,7 +3,7 @@ import os
 import random
 import time
 import unittest
-from typing import Any, Dict, Generator
+from typing import Any, Callable, Dict, Generator, TypeVar
 from uuid import uuid4
 
 import cloudpickle as cp
@@ -24,6 +24,8 @@ from tests.integ.snowflake.ml.test_utils import common_test_base
 
 np.random.seed(0)
 random.seed(0)
+
+_T = TypeVar("_T")
 
 
 class TestSnowflakeDataset(dataset_integ_test_base.TestSnowflakeDatasetBase):
@@ -326,8 +328,8 @@ class TestSnowflakeDataset(dataset_integ_test_base.TestSnowflakeDatasetBase):
         with self.assertRaises(dataset_errors.DatasetNotExistError):
             dataset.Dataset.load(self.session, dataset_name)
 
-    def resilient_dataset_read_to_pandas(self, ds: dataset.Dataset) -> pd.DataFrame:
-        """Read dataset to pandas with retry logic for Parquet file race conditions.
+    def resilient_dataset_read(self, read_fn: Callable[[], _T]) -> _T:
+        """Run a dataset read with retry logic for Parquet file race conditions.
 
         Retries up to 5 times with exponential backoff if encountering ArrowInvalid errors
         indicating incomplete Parquet files.
@@ -337,7 +339,7 @@ class TestSnowflakeDataset(dataset_integ_test_base.TestSnowflakeDatasetBase):
 
         for attempt in range(max_retries):
             try:
-                return ds.read.to_pandas()
+                return read_fn()
             except Exception as e:
                 error_msg = str(e).lower()
                 # Check if this is a Parquet file corruption error
@@ -409,7 +411,7 @@ class TestSnowflakeDataset(dataset_integ_test_base.TestSnowflakeDatasetBase):
             input_dataframe=self.session.table(self.test_table).limit(row_count),
         )
 
-        self.assertEqual(row_count, len(self.resilient_dataset_read_to_pandas(ds)))
+        self.assertEqual(row_count, len(self.resilient_dataset_read(ds.read.to_pandas)))
 
     @common_test_base.CommonTestBase.sproc_test(local=True, additional_packages=["pytorch"])
     def test_file_access(self) -> None:
@@ -499,13 +501,21 @@ class TestSnowflakeDataset(dataset_integ_test_base.TestSnowflakeDatasetBase):
     def validate_dataset_connectors(
         self, datapipe_shuffle: bool, drop_last_batch: bool, batch_size: int, ds: dataset.Dataset
     ) -> None:
-        pt_dp = ds.read.to_torch_datapipe(
-            batch_size=batch_size, shuffle=datapipe_shuffle, drop_last_batch=drop_last_batch
+        self.resilient_dataset_read(
+            lambda: self._validate_torch_datapipe(
+                ds.read.to_torch_datapipe(
+                    batch_size=batch_size, shuffle=datapipe_shuffle, drop_last_batch=drop_last_batch
+                ),
+                batch_size,
+                drop_last_batch,
+            )
         )
-        self._validate_torch_datapipe(pt_dp, batch_size, drop_last_batch)
 
-        pt_ds = ds.read.to_torch_dataset(shuffle=datapipe_shuffle)
-        self._validate_torch_dataset(pt_ds, batch_size, drop_last_batch)
+        self.resilient_dataset_read(
+            lambda: self._validate_torch_dataset(
+                ds.read.to_torch_dataset(shuffle=datapipe_shuffle), batch_size, drop_last_batch
+            )
+        )
 
         df = ds.read.to_snowpark_dataframe()
         self._validate_snowpark_dataframe(df)

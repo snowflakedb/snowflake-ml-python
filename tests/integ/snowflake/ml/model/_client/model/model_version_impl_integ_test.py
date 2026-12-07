@@ -7,6 +7,7 @@ import numpy as np
 from absl.testing import absltest, parameterized
 from sklearn import svm
 
+from snowflake.ml._internal import platform_capabilities
 from snowflake.ml._internal.utils import connection_params
 from snowflake.ml.model import ExportMode
 from snowflake.ml.model.type_hints import Task
@@ -61,6 +62,27 @@ _FULL_EXPORT_FILES = [
     "functions/explain.py",
     "model/sample_input_data.json",
 ]
+
+# The version 2.0 specification keeps every runtime beside the model, so the workspace-level runtime directory of the
+# version 1.0 layout is absent and the warehouse runtime is exported with the model.
+_V2_WAREHOUSE_RUNTIME_FILES = [
+    "model/runtimes/warehouse_runtime",
+    "model/runtimes/warehouse_runtime/env",
+    "model/runtimes/warehouse_runtime/env/requirements.txt",
+]
+
+_V1_ONLY_FULL_EXPORT_FILES = {
+    "runtimes",
+    "runtimes/python_runtime",
+    "runtimes/python_runtime/env",
+    "runtimes/python_runtime/env/requirements.txt",
+}
+
+_MODEL_EXPORT_FILES_V2 = _MODEL_EXPORT_FILES + _V2_WAREHOUSE_RUNTIME_FILES
+
+_FULL_EXPORT_FILES_V2 = [
+    path for path in _FULL_EXPORT_FILES if path not in _V1_ONLY_FULL_EXPORT_FILES
+] + _V2_WAREHOUSE_RUNTIME_FILES
 
 
 class TestModelVersionImplInteg(parameterized.TestCase):
@@ -128,7 +150,12 @@ class TestModelVersionImplInteg(parameterized.TestCase):
         export_mode: ExportMode,
         actual_file_list: list[str],
     ) -> None:
-        base_files = _FULL_EXPORT_FILES if export_mode == ExportMode.FULL else _MODEL_EXPORT_FILES
+        if platform_capabilities.PlatformCapabilities.get_instance(
+            self._session
+        ).is_client_model_spec_v2_write_enabled():
+            base_files = _FULL_EXPORT_FILES_V2 if export_mode == ExportMode.FULL else _MODEL_EXPORT_FILES_V2
+        else:
+            base_files = _FULL_EXPORT_FILES if export_mode == ExportMode.FULL else _MODEL_EXPORT_FILES
         expected_file_list = [os.path.join(tmpdir, rel_path) for rel_path in base_files]
         expected_file_list.extend(path for path in actual_file_list if path.endswith("conda.yml"))
         self.assertSameElements(expected_file_list, actual_file_list)

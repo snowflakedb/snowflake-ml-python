@@ -97,6 +97,22 @@ class DemoModelWithArtifacts(custom_model.CustomModel):
         return pd.DataFrame({"output": (input["c1"] + self.bias) > 12})
 
 
+class DemoModelWithManyArtifacts(custom_model.CustomModel):
+    def __init__(self, context: custom_model.ModelContext) -> None:
+        super().__init__(context)
+        with open(os.path.join(context.path("bias"), "bias1"), encoding="utf-8") as f:
+            v1 = int(f.read())
+        with open(os.path.join(context.path("bias"), "bias2"), encoding="utf-8") as f:
+            v2 = int(f.read())
+        with open(context.path("offset"), encoding="utf-8") as f:
+            v3 = int(f.read())
+        self.bias = v1 + v2 + v3
+
+    @custom_model.inference_api
+    def predict(self, input: pd.DataFrame) -> pd.DataFrame:
+        return pd.DataFrame({"output": input["c1"] + self.bias})
+
+
 class DemoModelWithPdSeriesOutPut(custom_model.CustomModel):
     def __init__(self, context: custom_model.ModelContext) -> None:
         super().__init__(context)
@@ -634,6 +650,34 @@ class TestRegistryCustomModelInteg(registry_model_test_base.RegistryModelTestBas
                             res,
                             pd.DataFrame([False, True], columns=["output"], dtype=pd.BooleanDtype()),
                         ),
+                    )
+                },
+            )
+
+    def test_custom_model_with_directory_and_file_artifacts(self) -> None:
+        # A directory artifact and a file artifact: each is recorded in the spec with its path and type.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.mkdir(os.path.join(tmpdir, "bias"))
+            with open(os.path.join(tmpdir, "bias", "bias1"), "w", encoding="utf-8") as f:
+                f.write("25")
+            with open(os.path.join(tmpdir, "bias", "bias2"), "w", encoding="utf-8") as f:
+                f.write("68")
+            with open(os.path.join(tmpdir, "offset"), "w", encoding="utf-8") as f:
+                f.write("1")
+            lm = DemoModelWithManyArtifacts(
+                custom_model.ModelContext(
+                    models={},
+                    artifacts={"bias": os.path.join(tmpdir, "bias"), "offset": os.path.join(tmpdir, "offset")},
+                )
+            )
+            pd_df = pd.DataFrame(np.array([[1, 2, 3], [4, 2, 5]]), columns=["c1", "c2", "c3"])
+            self._test_registry_model(
+                model=lm,
+                sample_input_data=pd_df,
+                prediction_assert_fns={
+                    "predict": (
+                        pd_df,
+                        lambda res: np.testing.assert_allclose(res["output"].to_numpy(dtype=float), [95, 98]),
                     )
                 },
             )

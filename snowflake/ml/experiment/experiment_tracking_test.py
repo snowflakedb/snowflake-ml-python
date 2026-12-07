@@ -195,11 +195,58 @@ class ExperimentTrackingTest(absltest.TestCase):
         # Verify the run is stored in the tracking context
         self.assertEqual(exp._run, run)
 
-        with self.assertRaises(RuntimeError) as context:
-            exp.start_run("TEST_RUN_2")
-        self.assertIn(
-            "A run is already active. Please end the current run before starting a new one.", str(context.exception)
+    def test_start_run_replaces_active_run(self) -> None:
+        """Starting a run while another is active replaces it and leaves the previous run running."""
+        exp = experiment_tracking.ExperimentTracking(session=self.mock_session)
+        exp.set_experiment("TEST_EXPERIMENT")
+        previous_run = exp.start_run("TEST_RUN")
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            run = exp.start_run("TEST_RUN_2")
+
+        self.assertEqual(len(caught), 1)
+        self.assertIs(caught[0].category, RuntimeWarning)
+        self.assertEqual(
+            "Active run TEST_RUN is being replaced and will remain running.",
+            str(caught[0].message),
         )
+        self.assertEqual(run.name.identifier(), "TEST_RUN_2")
+        self.assertIs(exp._run, run)
+        self.assertIsNot(exp._run, previous_run)
+        self.assertEqual(self.mock_sql_client.add_run.call_count, 2)
+        self.mock_sql_client.commit_run.assert_not_called()
+        self.mock_sql_client.modify_run_set_status.assert_not_called()
+
+    def test_start_run_replacing_active_run_restarts_live_logging(self) -> None:
+        """Replacing the active run closes the previous run's logging before the new run's logging starts."""
+        exp = experiment_tracking.ExperimentTracking(session=self.mock_session)
+        exp.set_experiment("TEST_EXPERIMENT")
+        exp.start_run("TEST_RUN")
+        call_order = MagicMock()
+
+        with patch.object(exp, "_unpatch_stdout_and_stderr", call_order.unpatch), patch.object(
+            exp, "_patch_stdout_and_stderr", call_order.patch
+        ), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            exp.start_run("TEST_RUN_2")
+
+        self.assertEqual(["unpatch", "patch"], [call[0] for call in call_order.mock_calls])
+
+    def test_start_run_replace_active_run_warnings_as_errors(self) -> None:
+        """With warnings_as_errors, an active run blocks start_run and stays active."""
+        exp = experiment_tracking.ExperimentTracking(session=self.mock_session, warnings_as_errors=True)
+        exp.set_experiment("TEST_EXPERIMENT")
+        previous_run = exp.start_run("TEST_RUN")
+
+        with self.assertRaises(RuntimeWarning) as ctx:
+            exp.start_run("TEST_RUN_2")
+        self.assertEqual(
+            "Active run TEST_RUN is being replaced and will remain running.",
+            str(ctx.exception),
+        )
+        self.assertIs(exp._run, previous_run)
+        self.mock_sql_client.add_run.assert_called_once()
 
     @patch("snowflake.ml.experiment.experiment_tracking.source_info.SourceInfo.collect", autospec=True)
     def test_start_run_does_not_collect_source_info_when_disabled(self, mock_collect: MagicMock) -> None:
@@ -387,6 +434,37 @@ class ExperimentTrackingTest(absltest.TestCase):
             )
         self.mock_sql_client.commit_run.assert_not_called()
         self.assertIsNotNone(exp._run)
+
+    def test_end_run_resumes_paused_run(self) -> None:
+        """A paused run is set back to RUNNING before it is committed."""
+        exp = experiment_tracking.ExperimentTracking(session=self.mock_session)
+        experiment = exp.set_experiment("TEST_EXPERIMENT")
+        self.mock_sql_client.show_runs_in_experiment.return_value = [{"metadata": json.dumps({"status": "PAUSED"})}]
+        call_order = MagicMock()
+        call_order.attach_mock(self.mock_sql_client.modify_run_set_status, "modify_run_set_status")
+        call_order.attach_mock(self.mock_sql_client.commit_run, "commit_run")
+
+        exp.end_run("PAUSED_RUN", status="CANCELLED")
+
+        self.assertEqual(["modify_run_set_status", "commit_run"], [call[0] for call in call_order.mock_calls])
+        set_status_args = self.mock_sql_client.modify_run_set_status.call_args[1]
+        self.assertEqual(set_status_args["experiment_name"], experiment.name)
+        self.assertEqual(set_status_args["run_name"].identifier(), "PAUSED_RUN")
+        self.assertEqual(set_status_args["status"], run_metadata.RunStatus.RUNNING)
+        commit_args = self.mock_sql_client.commit_run.call_args[1]
+        self.assertEqual(commit_args["run_name"].identifier(), "PAUSED_RUN")
+        self.assertEqual(commit_args["status"], run_metadata.RunStatus.CANCELLED)
+
+    def test_end_run_does_not_resume_running_run(self) -> None:
+        """A run that is not paused is committed without a status change."""
+        exp = experiment_tracking.ExperimentTracking(session=self.mock_session)
+        exp.set_experiment("TEST_EXPERIMENT")
+        self.mock_sql_client.show_runs_in_experiment.return_value = [{"metadata": json.dumps({"status": "RUNNING"})}]
+
+        exp.end_run("RUNNING_RUN")
+
+        self.mock_sql_client.modify_run_set_status.assert_not_called()
+        self.mock_sql_client.commit_run.assert_called_once()
 
     def test_start_run_resumes_paused_run(self) -> None:
         """A paused run is set back to RUNNING and becomes the active run."""

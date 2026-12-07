@@ -80,5 +80,6 @@ dependencies:
       - datasets==5.0.1
       - orjson==3.11.6
       - types-cachetools==4.2.2
+      - structured-data-models==0.3.0
       - tabicl==2.2.0
       - accelerate==0.26.0

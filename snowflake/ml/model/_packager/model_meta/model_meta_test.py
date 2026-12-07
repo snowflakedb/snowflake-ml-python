@@ -436,7 +436,7 @@ class ModelMetaEnvTest(absltest.TestCase):
 
                 self.assertContainsSubset(["pytorch"], meta.runtimes["cpu"].runtime_env.conda_dependencies)
                 with open(os.path.join(tmpdir, "runtimes", "cpu", "env", "conda.yml"), encoding="utf-8") as f:
-                    self.assertListEqual(yaml.safe_load(f)["channels"], ["conda-forge", "nodefaults"])
+                    self.assertListEqual(yaml.safe_load(f)["channels"], [env_utils.CONDA_FORGE_CHANNEL, "nodefaults"])
 
                 loaded_meta = model_meta.ModelMetadata.load(tmpdir)
                 self.assertContainsSubset(["pytorch"], loaded_meta.runtimes["cpu"].runtime_env.conda_dependencies)
@@ -455,13 +455,13 @@ class ModelMetaEnvTest(absltest.TestCase):
 
                 self.assertContainsSubset(["pytorch"], meta.runtimes["cpu"].runtime_env.conda_dependencies)
                 with open(os.path.join(tmpdir, "runtimes", "cpu", "env", "conda.yml"), encoding="utf-8") as f:
-                    self.assertListEqual(yaml.safe_load(f)["channels"], ["conda-forge", "nodefaults"])
+                    self.assertListEqual(yaml.safe_load(f)["channels"], [env_utils.CONDA_FORGE_CHANNEL, "nodefaults"])
                 self.assertContainsSubset(
                     ["pytorch"],
                     meta.runtimes["gpu"].runtime_env.conda_dependencies,
                 )
                 with open(os.path.join(tmpdir, "runtimes", "gpu", "env", "conda.yml"), encoding="utf-8") as f:
-                    self.assertListEqual(yaml.safe_load(f)["channels"], ["conda-forge", "nodefaults"])
+                    self.assertListEqual(yaml.safe_load(f)["channels"], [env_utils.CONDA_FORGE_CHANNEL, "nodefaults"])
 
                 loaded_meta = model_meta.ModelMetadata.load(tmpdir)
                 self.assertContainsSubset(["pytorch"], loaded_meta.runtimes["cpu"].runtime_env.conda_dependencies)

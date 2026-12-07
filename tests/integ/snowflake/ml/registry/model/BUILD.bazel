@@ -399,7 +399,10 @@ py_test(
     name = "registry_tabular_foundation_model_test",
     timeout = "eternal",
     srcs = ["registry_tabular_foundation_model_test.py"],
-    optional_dependencies = ["tabicl"],
+    optional_dependencies = [
+        "structured-data-models",
+        "tabicl",
+    ],
     shard_count = 1,
     tags = [
         "exclusive",

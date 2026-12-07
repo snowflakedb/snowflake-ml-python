@@ -55,6 +55,8 @@ class PyTorchHandler(_base.BaseModelHandler["torch.nn.Module"]):
             and not type_utils.LazyType("torch.jit.ScriptModule").isinstance(model)
             and not type_utils.LazyType("sentence_transformers.SentenceTransformer").isinstance(model)
             and not type_utils.LazyType("keras.Model").isinstance(model)
+            # Kumo Tabular is a torch module served by the tabular foundation model handler.
+            and not type_utils.LazyType("sdm.models.KumoTabular").isinstance(model)
         )
 
     @classmethod

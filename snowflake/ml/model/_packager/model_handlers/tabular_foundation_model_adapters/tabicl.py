@@ -27,6 +27,14 @@ class TabICLAdapter(base.ModelAdapter):
     _CHECKPOINT_FILENAME = "checkpoint.ckpt"
 
     @classmethod
+    def supports_quantiles(cls, model: Any) -> bool:
+        return cls.estimator_kind(model) == "regression"
+
+    @classmethod
+    def predict_quantiles(cls, estimator: base.TabularModel, x_query: Any, alphas: list[float]) -> Any:
+        return estimator.predict(x_query, output_type="quantiles", alphas=alphas)
+
+    @classmethod
     def save_foundation(cls, model: Any, foundation_dir: str) -> None:
         # Prefer an explicit local checkpoint; otherwise resolve the model's checkpoint
         # from the Hugging Face hub so the bundle is fully self-contained (offline serving).
@@ -79,5 +87,5 @@ class TabICLAdapter(base.ModelAdapter):
     @classmethod
     def add_dependencies(cls, model_meta: model_meta_api.ModelMetadata) -> None:
         # tabicl is PyPI-only and pulls torch + huggingface_hub transitively.
-        model_meta.env._include_if_absent_pip(["tabicl"], check_local_version=False)
+        model_meta.env._include_if_absent_pip(["tabicl>=2.0,<3"], check_local_version=False)
         model_meta.env._include_if_absent_pip(["scikit-learn>=1.6,<1.9"], check_local_version=False)

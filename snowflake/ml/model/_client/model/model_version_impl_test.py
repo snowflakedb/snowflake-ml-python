@@ -2,6 +2,7 @@ import functools
 import os
 import pathlib
 import tempfile
+import warnings
 from contextlib import contextmanager
 from typing import Any, Iterator, cast
 from unittest import mock
@@ -794,13 +795,17 @@ class ModelVersionImplTest(parameterized.TestCase):
             self.m_mv.run(m_df, service_name="SERVICE", function_name='"predict"')
             mock_invoke_method.assert_called_once_with(
                 method_name='"predict"',
+                method_function_type="FUNCTION",
                 signature=_DUMMY_SIG["predict"],
                 X=m_df,
                 database_name=None,
                 schema_name=None,
                 service_name=sql_identifier.SqlIdentifier("SERVICE"),
                 strict_input_validation=False,
+                partition_column=None,
                 statement_params=mock.ANY,
+                is_partitioned=None,
+                explain_case_sensitive=False,
                 params=None,
                 is_object_output=True,
             )
@@ -809,13 +814,17 @@ class ModelVersionImplTest(parameterized.TestCase):
             self.m_mv.run(m_df, service_name="DB.SCHEMA.SERVICE", function_name='"predict"')
             mock_invoke_method.assert_called_once_with(
                 method_name='"predict"',
+                method_function_type="FUNCTION",
                 signature=_DUMMY_SIG["predict"],
                 X=m_df,
                 database_name=sql_identifier.SqlIdentifier("DB"),
                 schema_name=sql_identifier.SqlIdentifier("SCHEMA"),
                 service_name=sql_identifier.SqlIdentifier("SERVICE"),
                 strict_input_validation=False,
+                partition_column=None,
                 statement_params=mock.ANY,
+                is_partitioned=None,
+                explain_case_sensitive=False,
                 params=None,
                 is_object_output=True,
             )
@@ -891,13 +900,17 @@ class ModelVersionImplTest(parameterized.TestCase):
             self.m_mv.run(m_df, service_name="SERVICE", function_name='"predict_with_params"', params=test_params)
             mock_invoke_method.assert_called_once_with(
                 method_name='"predict_with_params"',
+                method_function_type="FUNCTION",
                 signature=_DUMMY_SIG["predict_with_params"],
                 X=m_df,
                 database_name=None,
                 schema_name=None,
                 service_name=sql_identifier.SqlIdentifier("SERVICE"),
                 strict_input_validation=False,
+                partition_column=None,
                 statement_params=mock.ANY,
+                is_partitioned=None,
+                explain_case_sensitive=False,
                 params=test_params,
                 is_object_output=True,
             )
@@ -1833,6 +1846,90 @@ class ModelVersionImplTest(parameterized.TestCase):
                     image_repo="IMAGE_REPO",
                 )
             mock_create_service.assert_called_once()
+
+    def test_create_service_allows_table_functions_when_service_table_functions_enabled(self) -> None:
+        mock_progress_status = create_mock_progress_status()
+        self.m_mv._functions = [
+            model_manifest_schema.ModelFunctionInfo(
+                {
+                    "name": "predict_table",
+                    "target_method": "predict_table",
+                    "target_method_function_type": "TABLE_FUNCTION",
+                    "signature": _DUMMY_SIG["predict"],
+                    "is_partitioned": True,
+                    "is_object_output": True,
+                }
+            ),
+        ]
+        with (
+            mock.patch.object(
+                pc.PlatformCapabilities,
+                "is_model_service_table_functions_enabled",
+                autospec=True,
+                return_value=True,
+            ),
+            mock.patch.object(self.m_mv._service_ops, "create_service") as mock_create_service,
+            mock.patch("snowflake.ml.model.event_handler.ModelEventHandler") as mock_event_handler_cls,
+            mock.patch.object(self.m_mv, "_can_run_on_gpu", return_value=True),
+            warnings.catch_warnings(record=True) as caught_warnings,
+        ):
+            warnings.simplefilter("always")
+            mock_event_handler = mock_event_handler_cls.return_value
+            mock_event_handler.status.return_value.__enter__.return_value = mock_progress_status
+
+            self.m_mv.create_service(
+                service_name="SERVICE",
+                service_compute_pool="SERVICE_COMPUTE_POOL",
+                image_repo="IMAGE_REPO",
+            )
+            mock_create_service.assert_called_once()
+            self.assertFalse([w for w in caught_warnings if "TABLE_FUNCTION" in str(w.message)])
+
+    def test_run_service_table_function_method(self) -> None:
+        m_df = mock_data_frame.MockDataFrame()
+        self.m_mv._functions = [
+            model_manifest_schema.ModelFunctionInfo(
+                {
+                    "name": '"predict_table"',
+                    "target_method": "predict_table",
+                    "target_method_function_type": "TABLE_FUNCTION",
+                    "signature": _DUMMY_SIG["predict_table"],
+                    "is_partitioned": True,
+                    "is_object_output": True,
+                }
+            ),
+        ]
+
+        with (
+            mock.patch.object(self.m_mv._model_ops, "invoke_method", return_value=m_df) as mock_invoke_method,
+            mock.patch.object(
+                self.m_mv._model_ops,
+                "_fetch_model_spec_and_target_platforms",
+                return_value=(_legacy_model_spec(), None),
+            ),
+        ):
+            self.m_mv.run(
+                m_df,
+                service_name="SERVICE",
+                function_name='"predict_table"',
+                partition_column="PARTITION_COLUMN",
+            )
+            mock_invoke_method.assert_called_once_with(
+                method_name='"predict_table"',
+                method_function_type="TABLE_FUNCTION",
+                signature=_DUMMY_SIG["predict_table"],
+                X=m_df,
+                database_name=None,
+                schema_name=None,
+                service_name=sql_identifier.SqlIdentifier("SERVICE"),
+                strict_input_validation=False,
+                partition_column="PARTITION_COLUMN",
+                statement_params=mock.ANY,
+                is_partitioned=True,
+                explain_case_sensitive=False,
+                params=None,
+                is_object_output=True,
+            )
 
     def test_repr_html_happy_path_with_functions_and_metrics(self) -> None:
         """Test _repr_html_ method with functions and metrics present."""

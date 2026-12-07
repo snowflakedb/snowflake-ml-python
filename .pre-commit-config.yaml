@@ -90,12 +90,20 @@ repos:
           - flake8-bugbear == 23.9.16
           - flake8-init-return == 1.0.0
           - flake8-print == 5.0.0
-  - repo: https://github.com/terrencepreilly/darglint
-    rev: v1.7.0
+  - repo: https://github.com/jsh9/pydoclint
+    rev: 0.9.1
     hooks:
-      - id: darglint
-        language_version: python3
-        exclude: ^(.*(_test.py))$
+      - id: pydoclint
+        # Exclude test files.
+        exclude: ^.*(_test.py)$
+        args:
+          - --style=google
+          - --skip-checking-short-docstrings=True
+          - --check-return-types=False
+          - --arg-type-hints-in-docstring=False
+          - --allow-init-docstring=True
+          - --check-class-attributes=False
+          - --skip-checking-raises=True
   - repo: https://github.com/igorshubovych/markdownlint-cli  # config: .markdownlint.yaml
     rev: v0.36.0
     hooks:

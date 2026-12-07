@@ -523,6 +523,7 @@ class ModelVersion(lineage_node.LineageNode):
         *,
         service_name: str,
         function_name: str | None = None,
+        partition_column: str | None = None,
         strict_input_validation: bool = False,
         params: dict[str, Any] | None = None,
     ) -> pd.DataFrame | dataframe.DataFrame:
@@ -532,6 +533,7 @@ class ModelVersion(lineage_node.LineageNode):
             X: The input data, which could be a pandas DataFrame or Snowpark DataFrame.
             service_name: The service name.
             function_name: The function name to run. It is the name used to call a function in SQL.
+            partition_column: The partition column name to partition by. Only used by table function methods.
             strict_input_validation: Enable stricter validation for the input data. This will result value range based
                 type validation to make sure your input data won't overflow when providing to the model.
             params: Optional dictionary of model inference parameters (e.g., temperature, top_k for LLMs).
@@ -586,16 +588,28 @@ class ModelVersion(lineage_node.LineageNode):
 
         if service_name:
             database_name_id, schema_name_id, service_name_id = sql_identifier.parse_fully_qualified_name(service_name)
+            method_function_type = target_function_info["target_method_function_type"]
+            is_table_function = (
+                method_function_type == model_manifest_schema.ModelMethodFunctionTypes.TABLE_FUNCTION.value
+            )
 
             return self._model_ops.invoke_method(
                 method_name=sql_identifier.SqlIdentifier(target_function_info["name"]),
+                method_function_type=method_function_type,
                 signature=target_function_info["signature"],
                 X=X,
                 database_name=database_name_id,
                 schema_name=schema_name_id,
                 service_name=service_name_id,
                 strict_input_validation=strict_input_validation,
+                partition_column=partition_column if is_table_function else None,
                 statement_params=statement_params,
+                is_partitioned=target_function_info["is_partitioned"] if is_table_function else None,
+                explain_case_sensitive=(
+                    self._determine_explain_case_sensitivity(target_function_info, statement_params)
+                    if is_table_function
+                    else False
+                ),
                 params=params,
                 is_object_output=target_function_info["is_object_output"],
             )
@@ -1280,6 +1294,13 @@ class ModelVersion(lineage_node.LineageNode):
         return caps(features={}).is_lora_adapters_enabled()
 
     @staticmethod
+    def _model_service_table_functions_enabled() -> bool:
+        caps = platform_capabilities.PlatformCapabilities
+        if caps._mock_features is not None or caps._instance is not None:
+            return caps.get_instance().is_model_service_table_functions_enabled()
+        return caps(features={}).is_model_service_table_functions_enabled()
+
+    @staticmethod
     def _require_lora_adapters_enabled(
         *,
         unavailable_what: str = "Creating a service with adapters",
@@ -1620,8 +1641,8 @@ class ModelVersion(lineage_node.LineageNode):
         Raises:
             ValueError: Illegal external access integration arguments.
             ValueError: If GPU resources are requested but the model does not have GPU runtime support.
-            ValueError: If all model methods are TABLE_FUNCTION type, which is not supported for
-                online inference.
+            ValueError: If all model methods are TABLE_FUNCTION type and this account does not support
+                table functions in services.
             exceptions.SnowparkSQLException: if service already exists.
 
         Returns:
@@ -1685,13 +1706,12 @@ class ModelVersion(lineage_node.LineageNode):
 
         service_db_id, service_schema_id, service_id = sql_identifier.parse_fully_qualified_name(service_name)
 
-        # Check for TABLE_FUNCTION methods — online inference doesn't support table functions
         table_function_methods = [
             f["name"]
             for f in self._functions
             if f["target_method_function_type"] == model_manifest_schema.ModelMethodFunctionTypes.TABLE_FUNCTION.value
         ]
-        if table_function_methods:
+        if table_function_methods and not ModelVersion._model_service_table_functions_enabled():
             non_table_function_methods = [
                 f["name"]
                 for f in self._functions

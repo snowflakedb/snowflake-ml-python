@@ -1,6 +1,31 @@
 # Release History
 
-## 2.11.0
+## 2.12.0
+
+### New Features
+
+* Registry: Added support for logging NVIDIA Kumo Tabular (`sdm.models.KumoTabular` from the
+  `structured-data-models` package, Python 3.11+) built for a single task, classification or regression. As with
+  TabICL, a fitted model is served *bound*: pass its training frame as `sample_input_data` and `predict` runs as a
+  scalar function over the named feature columns. An unfitted model is served *unbound*: `predict` is a
+  partitioned table function whose input carries both the labeled context and the rows to score.
+
+* Registry: Logged `TabICLRegressor` models now also expose a `predict_quantiles` method that returns, for each
+  row, the predicted values at the quantile levels given by the `alphas` parameter (default `0.1` to `0.9` in steps
+  of `0.1`) as an array in the `QUANTILES` column. It is available for both bound and unbound (in-context-learning)
+  models, and `predict` is unchanged. Models logged with explicit `signatures` do not get the method.
+
+### Bug Fixes
+
+* Experiment Tracking: `end_run` now ends a paused run by setting it back to running first, instead of failing.
+
+### Behavior Changes
+
+* Experiment Tracking: `start_run` now warns and replaces the active run instead of raising an error.
+
+### Deprecations
+
+## 2.11.0 (2026-12-01)
 
 ### New Features
 
@@ -11,6 +36,9 @@
   `could not convert string to float`. Logging such a model on Python 3.10 now raises an error, because shap 0.50.0
   requires Python 3.11 or later. An explicit `shap` entry in `conda_dependencies` or `pip_requirements` is still
   respected.
+* Registry: `ModelVersion.export(export_mode=...)` now accepts the case-insensitive strings `"model"` and `"full"`,
+  and `None` (the default model-only export), in addition to `ExportMode` members. Passing a string previously
+  failed with `'str' object has no attribute 'value'`.
 * Feature Store: Metadata for quoted names containing a single quote or a backslash, such as `"O'Neil"`, is now
   stored as written. A single quote previously made the statement fail.
 * Feature Store: `get_feature_group` and loading a realtime feature view now work when a source feature view or
@@ -41,9 +69,6 @@
 
 * Registry: Deploying a model whose file names contain spaces or quotes (for example `bar plot.png`) no longer
   fails with a `001003` SQL compilation error while the inference service downloads the model.
-* Registry: `ModelVersion.export(export_mode=...)` now accepts the case-insensitive strings `"model"` and `"full"`,
-  and `None` (the default model-only export), in addition to `ExportMode` members. Passing a string previously
-  failed with `'str' object has no attribute 'value'`.
 
 ### Behavior Changes
 

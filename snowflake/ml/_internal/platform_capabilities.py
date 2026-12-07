@@ -25,6 +25,7 @@ ENABLE_LORA_ADAPTERS = "ENABLE_LORA_ADAPTERS"
 ENABLE_SINGLE_OUTPUT_NATIVE_TYPE = "ENABLE_SINGLE_OUTPUT_NATIVE_TYPE"
 ENABLE_BATCH_INFERENCE_PARTITION_ON_WRITE = "ENABLE_BATCH_INFERENCE_PARTITION_ON_WRITE"
 ENABLE_CLIENT_MODEL_SPEC_V2_WRITE = "ENABLE_CLIENT_MODEL_SPEC_V2_WRITE"
+ENABLE_MODEL_SERVICE_TABLE_FUNCTIONS = "ENABLE_MODEL_SERVICE_TABLE_FUNCTIONS"
 
 
 class PlatformCapabilities:
@@ -133,16 +134,28 @@ class PlatformCapabilities:
         """
         return self._get_bool_feature(ENABLE_BATCH_INFERENCE_PARTITION_ON_WRITE, default_value=False)
 
+    def is_model_service_table_functions_enabled(self) -> bool:
+        """Whether a model's TABLE_FUNCTION methods are created as service table functions on SPCS.
+
+        Always disabled for now, regardless of what the server reports.
+
+        Returns:
+            True if deploying a model creates its TABLE_FUNCTION methods as service table functions.
+        """
+        return False
+
     def is_client_model_spec_v2_write_enabled(self) -> bool:
         """Whether the client emits the version 2.0 model specification.
 
         Independent of the Global Services creation capability, which can be enabled
-        while the client still writes version 1.0. Always disabled for now.
+        while the client still writes version 1.0. Driven by
+        ``ENABLE_CLIENT_MODEL_SPEC_V2_WRITE`` from ``SYSTEM$ML_PLATFORM_CAPABILITIES()``.
+        Defaults to disabled when the capability is absent (older servers).
 
         Returns:
             True when this account should package models with the version 2.0 specification.
         """
-        return False
+        return self._get_bool_feature(ENABLE_CLIENT_MODEL_SPEC_V2_WRITE, default_value=False)
 
     @staticmethod
     def _get_features(session: snowpark_session.Session) -> dict[str, Any]:

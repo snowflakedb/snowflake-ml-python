@@ -21,5 +21,6 @@ dependencies:
   - pip
   - pip:
       - datasets==5.0.1
+      - structured-data-models==0.3.0
       - tabicl==2.2.0
       - tf-keras==2.21.0

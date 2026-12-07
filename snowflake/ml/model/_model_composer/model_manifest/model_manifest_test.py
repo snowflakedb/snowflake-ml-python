@@ -112,6 +112,19 @@ _MANIFEST_TEST_MOCK_FEATURES = {platform_capabilities.ENABLE_PIP_ONLY_PACKAGING:
 
 
 class ModelManifestTest(parameterized.TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # The assertions below describe the version 1.0 manifest, so pin the writer to it regardless of the
+        # client write default. Tests that exercise version 2.0 patch the packager's switch directly.
+        v1_pin = mock.patch.object(
+            platform_capabilities.PlatformCapabilities,
+            "is_client_model_spec_v2_write_enabled",
+            autospec=True,
+            return_value=False,
+        )
+        v1_pin.start()
+        self.addCleanup(v1_pin.stop)
+
     @mock.patch.object(model_meta, "_is_client_model_spec_v2_write_enabled", autospec=True, return_value=True)
     def test_model_manifest_v2_is_thin_and_generates_function_files(self, _: mock.Mock) -> None:
         with (

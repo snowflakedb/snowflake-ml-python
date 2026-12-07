@@ -20,7 +20,7 @@ build:
     - BAZEL_REPOSITORY_CACHE
 package:
   name: snowflake-ml-python
-  version: 2.11.0
+  version: 2.12.0
 requirements:
   build:
     - python
@@ -68,6 +68,7 @@ requirements:
     - sentencepiece>=0.1.95,<0.3
     - shap>=0.46.0,<1
     - streamlit>=1.30.0,<2
+    - structured-data-models>=0.3,<1
     - tabicl>=2.0,<3
     - tensorflow>=2.17.0,<3
     - tokenizers>=0.15.1,<1

@@ -319,6 +319,104 @@ class ServiceSQLClient(_base._BaseSQLClient):
 
         return output_df  # type: ignore[no-any-return]
 
+    def invoke_table_function_method(
+        self,
+        *,
+        database_name: sql_identifier.SqlIdentifier | None,
+        schema_name: sql_identifier.SqlIdentifier | None,
+        service_name: sql_identifier.SqlIdentifier,
+        method_name: sql_identifier.SqlIdentifier,
+        input_df: dataframe.DataFrame,
+        input_args: list[sql_identifier.SqlIdentifier],
+        returns: list[tuple[str, spt.DataType, sql_identifier.SqlIdentifier]],
+        partition_column: sql_identifier.SqlIdentifier | None,
+        statement_params: dict[str, Any] | None = None,
+        is_partitioned: bool = True,
+        explain_case_sensitive: bool = False,
+        params: list[tuple[sql_identifier.SqlIdentifier, Any]] | None = None,
+    ) -> dataframe.DataFrame:
+        total_args = len(input_args) + (len(params) if params else 0)
+        if total_args > constants.SNOWPARK_UDF_INPUT_COL_LIMIT:
+            raise ValueError(
+                f"Table function method {method_name} takes {total_args} arguments, but a table function "
+                f"in a service accepts at most {constants.SNOWPARK_UDF_INPUT_COL_LIMIT}."
+            )
+
+        with_statements = []
+        actual_database_name = database_name or self._database_name
+        actual_schema_name = schema_name or self._schema_name
+
+        if len(input_df.queries["queries"]) == 1 and len(input_df.queries["post_actions"]) == 0:
+            INTERMEDIATE_TABLE_NAME = ServiceSQLClient.get_tmp_name_with_prefix("SNOWPARK_ML_MODEL_INFERENCE_INPUT")
+            with_statements.append(f"{INTERMEDIATE_TABLE_NAME} AS ({input_df.queries['queries'][0]})")
+        else:
+            tmp_table_name = snowpark_utils.random_name_for_temp_object(snowpark_utils.TempObjectType.TABLE)
+            INTERMEDIATE_TABLE_NAME = identifier.get_schema_level_object_identifier(
+                actual_database_name.identifier(),
+                actual_schema_name.identifier(),
+                tmp_table_name,
+            )
+            input_df.write.save_as_table(
+                table_name=INTERMEDIATE_TABLE_NAME,
+                mode="errorifexists",
+                table_type="temporary",
+                statement_params=statement_params,
+            )
+
+        args_sql = ", ".join(input_args)
+        if params:
+            param_sql = ", ".join(param_utils.format_param_value_for_table_function_sql(val) for _, val in params)
+            args_sql = f"{args_sql}, {param_sql}" if args_sql else param_sql
+
+        fully_qualified_service_name = self.fully_qualified_object_name(
+            actual_database_name, actual_schema_name, service_name
+        )
+        fully_qualified_function_name = f"{fully_qualified_service_name}!{method_name.identifier()}"
+
+        # Without PARTITION BY, the service receives everything one query instance reads as a single request.
+        over_sql = ""
+        if is_partitioned or partition_column is not None:
+            partition_by = partition_column.identifier() if partition_column is not None else "1"
+            over_sql = f" OVER (PARTITION BY {partition_by})"
+
+        with_sql = f"WITH {','.join(with_statements)}" if with_statements else ""
+        sql = textwrap.dedent(
+            f"""{with_sql}
+                SELECT *,
+                FROM {INTERMEDIATE_TABLE_NAME},
+                    TABLE({fully_qualified_function_name}({args_sql}){over_sql})"""
+        )
+
+        output_df = self._session.sql(sql)
+
+        output_cols = []
+        output_names = []
+        cols_to_drop = []
+
+        for output_name, output_type, output_col_name in returns:
+            case_sensitive = "explain" in method_name.resolved().lower() and explain_case_sensitive
+            output_identifier = sql_identifier.SqlIdentifier(output_name, case_sensitive=case_sensitive).identifier()
+            if output_identifier != output_col_name:
+                cols_to_drop.append(output_identifier)
+            output_cols.append(F.col(output_identifier).astype(output_type))
+            output_names.append(output_col_name)
+
+        if partition_column is not None:
+            output_cols.append(F.col(partition_column.identifier()))
+            output_names.append(partition_column)
+
+        output_df = output_df.with_columns(
+            col_names=output_names,
+            values=output_cols,
+        )
+        if statement_params:
+            output_df._statement_params = statement_params
+
+        if cols_to_drop:
+            output_df = output_df.drop(cols_to_drop)
+
+        return output_df  # type: ignore[no-any-return]
+
     def get_service_logs(
         self,
         *,

@@ -2425,6 +2425,51 @@ class ModelOpsTest(parameterized.TestCase):
             )
             mock_convert_to_df.assert_not_called()
 
+    def test_invoke_method_service_table_function(self) -> None:
+        m_sig = _DUMMY_SIG["predict_table"]
+        m_df = mock_data_frame.MockDataFrame()
+        m_df.__setattr__("columns", ["COL1", "COL2", "PARTITION_COL"])
+        m_df.add_mock_with_columns(col_names=[], values=[]).add_mock_drop("COL1", "COL2")
+        with (
+            mock.patch.object(
+                model_signature,
+                "_validate_snowpark_data",
+                return_value=model_signature.SnowparkIdentifierRule.NORMALIZED,
+            ),
+            mock.patch.object(
+                self.m_ops._service_client, "invoke_table_function_method", return_value=m_df
+            ) as mock_invoke_table_function_method,
+            mock.patch.object(self.m_ops._service_client, "invoke_function_method") as mock_invoke_function_method,
+        ):
+            self.m_ops.invoke_method(
+                method_name=sql_identifier.SqlIdentifier("PREDICT_TABLE"),
+                method_function_type=model_manifest_schema.ModelMethodFunctionTypes.TABLE_FUNCTION.value,
+                signature=m_sig,
+                X=cast(DataFrame, m_df),
+                database_name=sql_identifier.SqlIdentifier("TEMP"),
+                schema_name=sql_identifier.SqlIdentifier("test", case_sensitive=True),
+                service_name=sql_identifier.SqlIdentifier("SERVICE"),
+                partition_column=sql_identifier.SqlIdentifier("PARTITION_COL"),
+                statement_params=self.m_statement_params,
+                is_partitioned=True,
+            )
+
+            mock_invoke_function_method.assert_not_called()
+            mock_invoke_table_function_method.assert_called_once_with(
+                method_name=sql_identifier.SqlIdentifier("PREDICT_TABLE"),
+                input_df=m_df,
+                input_args=mock.ANY,
+                partition_column=sql_identifier.SqlIdentifier("PARTITION_COL"),
+                returns=mock.ANY,
+                database_name=sql_identifier.SqlIdentifier("TEMP"),
+                schema_name=sql_identifier.SqlIdentifier("test", case_sensitive=True),
+                service_name=sql_identifier.SqlIdentifier("SERVICE"),
+                statement_params=self.m_statement_params,
+                is_partitioned=True,
+                explain_case_sensitive=False,
+                params=None,
+            )
+
     def test_invoke_method_with_params(self) -> None:
         """Test that method parameters are correctly passed through invoke_method."""
         # Create a signature with params
