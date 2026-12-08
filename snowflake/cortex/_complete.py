@@ -39,8 +39,11 @@ class ConversationMessage(TypedDict):
     role: str
     """The role of the participant. For example, "user" or "assistant"."""
 
-    content: str
+    content: NotRequired[str]
     """The content of the message."""
+
+    content_list: NotRequired[list[dict[str, Any]]]
+    """The structured content list of the message (e.g., for images or tool calls)."""
 
 
 class CompleteOptions(TypedDict):
@@ -318,7 +321,11 @@ def _return_stream_response(
         except json.JSONDecodeError:
             raise ResponseParseException("Server response cannot be parsed")
         try:
-            yield parsed_resp["choices"][0]["delta"]["content"]
+            delta = parsed_resp["choices"][0]["delta"]
+            if "content" in delta:
+                yield delta["content"]
+            elif "content_list" in delta:
+                yield delta["content_list"]
         except (json.JSONDecodeError, KeyError, IndexError):
             # For the sake of evolution of the output format,
             # ignore stream messages that don't match the expected format.

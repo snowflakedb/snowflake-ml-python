@@ -599,6 +599,31 @@ class CompleteRESTBackendTest(unittest.TestCase):
             self.assertEqual(400, e.response.status_code)
             self.assertEqual(_MISSING_MODEL_RESPONSE, e.response.text)
 
+    def test_content_list_in_prompt(self) -> None:
+        messages: list[ConversationMessage] = [
+            {
+                "role": "user",
+                "content_list": [{"type": "text", "text": "What is in this image?"}],
+            }
+        ]
+        body = _complete._make_request_body(model="claude-3-5-sonnet", prompt=messages, options=None)
+        self.assertEqual(messages, body["messages"])
+
+    def test_streaming_content_list_response(self) -> None:
+        from unittest import mock
+
+        tool_call = [{"name": "get_weather", "tool_use_id": "tooluse_Iwuh-FEeTC-Iefsxu2ueKQ"}]
+        event_data = json.dumps(
+            {"id": "1", "model": "claude-3-5-sonnet", "choices": [{"delta": {"content_list": tool_call}}]}
+        )
+        mock_event = mock.MagicMock(data=event_data)
+        mock_response = mock.MagicMock()
+        mock_response.headers = {"x-snowflake-request-id": "req-123"}
+        with mock.patch.object(_complete, "SSEClient") as mock_sse:
+            mock_sse.return_value.events.return_value = [mock_event]
+            parts = list(_complete._return_stream_response(mock_response, deadline=None))
+        self.assertEqual([tool_call], parts)
+
     def test_streaming_timeout(self) -> None:
         self.assertRaises(
             TimeoutError,
